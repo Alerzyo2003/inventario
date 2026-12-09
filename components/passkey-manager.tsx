@@ -67,7 +67,7 @@ export function PasskeyManager() {
         <div>
           <div className="panel-icon"><Fingerprint size={18} /></div>
           <h2>Seguridad biométrica</h2>
-          <p>Registra la biometría o bloqueo seguro de este teléfono. Se solicitará al confirmar cada retiro.</p>
+          <p>Vincula un solo teléfono a tu cuenta. Se solicitará su verificación al confirmar cada retiro.</p>
         </div>
         <span className={`status-pill ${credentials.length ? "normal" : "low"}`}>{loading ? "Consultando…" : credentials.length ? "Activada" : "Pendiente"}</span>
       </div>
@@ -84,12 +84,19 @@ export function PasskeyManager() {
         </div>
       )}
 
-      <div className="passkey-actions">
-        <input aria-label="Nombre de este dispositivo" value={deviceName} onChange={(event) => setDeviceName(event.target.value)} maxLength={80} placeholder="Ej. Teléfono de recepción" />
-        <button className="button button-secondary" onClick={registerDevice} disabled={busy || loading} type="button">
-          <Fingerprint size={17} /> {busy ? "Registrando…" : credentials.length ? "Registrar otro dispositivo" : "Activar biometría en este teléfono"}
-        </button>
-      </div>
+      {credentials.length === 0 ? (
+        <div className="passkey-actions">
+          <input aria-label="Nombre de este dispositivo" value={deviceName} onChange={(event) => setDeviceName(event.target.value)} maxLength={80} placeholder="Ej. Teléfono de recepción" />
+          <button className="button button-secondary" onClick={registerDevice} disabled={busy || loading} type="button">
+            <Fingerprint size={17} /> {busy ? "Registrando…" : "Vincular este teléfono"}
+          </button>
+        </div>
+      ) : (
+        <div className="users-security-note">
+          <ShieldCheck size={17} />
+          <span><strong>Ya tienes un teléfono vinculado.</strong> Para cambiarlo, solicita a administración que revoque el dispositivo actual. Después podrás registrar el nuevo teléfono.</span>
+        </div>
+      )}
       {message && <div className={`inline-message ${message.type}`}>{message.text}</div>}
       <p className="secure-note"><ShieldCheck size={14} /> El teléfono verifica localmente con huella, rostro o PIN seguro. No se envían datos biométricos al servidor; solo se verifica una firma digital.</p>
     </section>

@@ -18,9 +18,14 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const [{ data: profile }, { data: existing, error: existingError }] = await Promise.all([
       admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-      admin.from("webauthn_credentials").select("credential_id, transports").eq("user_id", user.id),
+      admin.from("webauthn_credentials").select("id").eq("user_id", user.id).limit(1),
     ]);
     if (existingError) throw existingError;
+    if (existing?.length) {
+      return NextResponse.json({
+        error: "Tu cuenta ya tiene un teléfono vinculado. Solicita a administración que quite la biometría anterior antes de registrar otro.",
+      }, { status: 409 });
+    }
 
     const options = await generateRegistrationOptions({
       rpName: RP_NAME,
@@ -30,10 +35,6 @@ export async function POST(request: NextRequest) {
       userDisplayName: profile?.full_name ?? user.email ?? "Trabajador",
       attestationType: "none",
       supportedAlgorithmIDs: [-7, -257],
-      excludeCredentials: (existing ?? []).map((item) => ({
-        id: item.credential_id,
-        transports: item.transports ?? [],
-      })),
       authenticatorSelection: {
         authenticatorAttachment: "platform",
         residentKey: "preferred",

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle, Mail, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Fingerprint, LoaderCircle, Mail, Plus, ShieldCheck, Smartphone, Trash2, UserPlus, Users } from "lucide-react";
 
 type ManagedUser = {
   id: string;
@@ -10,6 +10,12 @@ type ManagedUser = {
   role: "admin" | "worker";
   created_at: string;
   email_confirmed: boolean;
+  biometric_credential: {
+    id: string;
+    device_name: string;
+    created_at: string;
+    last_used_at: string | null;
+  } | null;
 };
 
 function formatDate(value: string) {
@@ -24,6 +30,7 @@ export function UsersClient() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -43,6 +50,34 @@ export function UsersClient() {
   }, []);
 
   useEffect(() => { void loadUsers(); }, [loadUsers]);
+
+  async function revokeBiometric(user: ManagedUser) {
+    const credential = user.biometric_credential;
+    if (!credential) return;
+    const confirmed = window.confirm(
+      `¿Quitar el teléfono "${credential.device_name}" de ${user.full_name}? El teléfono anterior dejará de autorizar retiros y la persona podrá vincular uno nuevo.`,
+    );
+    if (!confirmed) return;
+
+    setRevokingId(credential.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch("/api/admin/webauthn/credentials", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credentialId: credential.id }),
+      });
+      const result = await response.json() as { error?: string; message?: string };
+      if (!response.ok) throw new Error(result.error ?? "No se pudo quitar el dispositivo.");
+      setSuccess(`Se quitó el teléfono biométrico de ${user.full_name}. Ya puede registrar otro.`);
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo quitar el dispositivo biométrico.");
+    } finally {
+      setRevokingId(null);
+    }
+  }
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,6 +161,31 @@ export function UsersClient() {
                 <div className="user-row-main"><strong>{user.full_name}</strong><span>{user.email}</span></div>
                 <span className={`user-role-pill ${user.role}`}>{user.role === "admin" ? "Administrador" : "Trabajador"}</span>
                 <span className="user-created-date">Desde {formatDate(user.created_at)}</span>
+                <div className="user-biometric-row">
+                  {user.biometric_credential ? (
+                    <>
+                      <div className="user-biometric-info">
+                        <Fingerprint size={15} />
+                        <span><strong>{user.biometric_credential.device_name}</strong><small>Vinculado el {formatDate(user.biometric_credential.created_at)}</small></span>
+                        <span className="user-biometric-status">Biometría activa</span>
+                      </div>
+                      <button
+                        className="button button-secondary user-biometric-revoke"
+                        type="button"
+                        onClick={() => void revokeBiometric(user)}
+                        disabled={revokingId === user.biometric_credential.id}
+                      >
+                        {revokingId === user.biometric_credential.id ? <LoaderCircle size={14} className="spin" /> : <Trash2 size={14} />}
+                        {revokingId === user.biometric_credential.id ? "Quitando…" : "Quitar teléfono"}
+                      </button>
+                    </>
+                  ) : (
+                    <div className="user-biometric-info user-biometric-empty">
+                      <Smartphone size={15} />
+                      <span><strong>Sin teléfono vinculado</strong><small>Puede registrar un dispositivo.</small></span>
+                    </div>
+                  )}
+                </div>
               </article>
             ))}
           </div>

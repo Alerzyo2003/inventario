@@ -77,16 +77,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "La verificación biométrica no fue válida." }, { status: 403 });
     }
 
-    const { error: counterError } = await admin.from("webauthn_credentials").update({
+    const { data: updatedCredential, error: counterError } = await admin.from("webauthn_credentials").update({
       counter: verification.authenticationInfo.newCounter,
       last_used_at: now,
-    }).eq("id", credential.id).eq("user_id", user.id);
+    }).eq("id", credential.id).eq("user_id", user.id).select("id").maybeSingle();
     if (counterError) throw counterError;
+    if (!updatedCredential) {
+      return NextResponse.json({ error: "Este teléfono fue desvinculado por administración. Solicita registrar el nuevo dispositivo." }, { status: 403 });
+    }
 
-    // Solo el servidor usa este RPC después de verificar criptográficamente la credencial.
-    // El rol service_role es el único autorizado; los clientes no pueden saltarse WebAuthn.
+    // El RPC vuelve a bloquear y comprobar la credencial en la misma transacción
+    // que descuenta el inventario, para respetar revocaciones concurrentes.
     const { data: movementId, error: movementError } = await admin.rpc("register_withdrawal_biometric", {
       p_user_id: user.id,
+      p_credential_id: credential.id,
       p_product_id: payload.productId,
       p_quantity: quantity,
       p_notes: notes || null,

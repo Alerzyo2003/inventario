@@ -6,16 +6,18 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
 
 - Inicio de sesión con correo y contraseña (Supabase Auth).
 - Perfiles `admin` y `worker`.
-- Trabajadores: pueden consultar insumos y registrar retiros.
+- Trabajadores: pueden consultar insumos, registrar retiros rápidos y devolver total o parcialmente insumos retirados que no utilizaron.
 - Administración: puede crear productos e ingresar/reposicionar stock.
-- Historial de movimientos con responsable, fecha, tipo, cantidad y saldo posterior.
+- Historial de movimientos con responsable, fecha, tipo, cantidad, saldo posterior y vínculo entre devolución y retiro original.
 - Panel de administración en `/usuarios` para crear cuentas individuales de trabajadores y revisar el personal con acceso.
 - Aplicación web instalable (PWA): puede agregarse a la pantalla de inicio del teléfono.
-- Registro de passkeys/biometría WebAuthn por dispositivo (autenticador de plataforma).
+- Una sola credencial biométrica activa por cuenta: cada trabajador puede vincular un único teléfono a la vez.
+- Administración puede revocar el teléfono vinculado desde `/usuarios`; al revocarlo, el teléfono anterior deja de autorizar retiros y el trabajador puede registrar uno nuevo.
+- Las revocaciones quedan registradas en `webauthn_credential_audit` con el administrador responsable.
 - Cada retiro exige verificación local del teléfono (`userVerification: required`) y validación criptográfica en el servidor.
 - El RPC de retiro biométrico solo queda disponible para `service_role`; se revoca el RPC directo anterior.
 - Alertas visuales cuando `stock <= minimum_stock`.
-- Registro transaccional de retiros e ingresos con bloqueo de fila en PostgreSQL.
+- Registro transaccional de retiros, ingresos y devoluciones con bloqueo de fila en PostgreSQL. Las devoluciones parciales no pueden superar lo retirado menos lo ya devuelto.
 - Row Level Security (RLS) en todas las tablas expuestas.
 - El historial no permite editar ni eliminar movimientos desde la aplicación.
 
@@ -33,6 +35,8 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
 4. Ve a **Project Settings → API** (o el diálogo **Connect**) y copia la Project URL y la Publishable key.
 5. En Supabase Auth, desactiva el registro público de usuarios. El equipo no se registra por su cuenta: administración crea las cuentas desde el panel `/usuarios`.
 6. El trigger SQL crea automáticamente un perfil `worker` para cada usuario nuevo.
+7. Si el proyecto ya tenía WebAuthn instalado, ejecuta también `supabase/webauthn-single-device-migration.sql` en SQL Editor. Esta migración conserva el teléfono más recientemente utilizado por cuenta, elimina registros biométricos adicionales, aplica una restricción única y crea el registro de auditoría de revocaciones. Ejecuta esta migración después de la configuración WebAuthn existente.
+8. Para habilitar el flujo rápido y las devoluciones, ejecuta también `supabase/quick-withdrawals-returns-migration.sql` en SQL Editor, después de las migraciones anteriores. Esta migración agrega el tipo de movimiento `devolucion`, vincula cada devolución con su retiro original y crea el RPC seguro `register_stock_return_biometric`, disponible solo para `service_role`.
 
 ### Designar el primer administrador
 
@@ -64,6 +68,12 @@ where id = (
 ```
 
 La clave secreta nunca se entrega a trabajadores ni se pone en variables `NEXT_PUBLIC_*`.
+
+## Gestión de un solo teléfono por trabajador
+
+Cada cuenta admite una sola credencial WebAuthn activa. Si el trabajador cambia de teléfono, un administrador entra a `/usuarios`, busca su cuenta y pulsa **Quitar teléfono**. La revocación invalida de inmediato la credencial anterior y queda anotada en `webauthn_credential_audit`. Luego el trabajador inicia sesión en el nuevo teléfono y vuelve a vincular su biometría desde Seguridad biométrica.
+
+Nota: algunos gestores de passkeys de Android sincronizan una misma credencial entre dispositivos. La aplicación limita a una credencial registrada por cuenta, pero no puede garantizar que una passkey sincronizada exista físicamente en un solo teléfono. Para una política estricta de dispositivo único se necesita una credencial no sincronizable compatible con el teléfono.
 
 ## 3. Configurar Next.js
 
@@ -98,7 +108,9 @@ inventario-clinica-dignidad/
 │   │   ├── layout.tsx
 │   │   └── page.tsx
 │   ├── api/admin/users/route.ts
+│   ├── api/admin/webauthn/credentials/route.ts
 │   ├── api/withdrawals/route.ts
+│   ├── api/returns/route.ts
 │   └── api/webauthn/
 │       ├── credentials/route.ts
 │       ├── register/options/route.ts
@@ -129,6 +141,8 @@ inventario-clinica-dignidad/
 ├── scripts/add-host-entry.ps1
 ├── supabase/setup.sql
 ├── supabase/webauthn-migration.sql
+├── supabase/webauthn-single-device-migration.sql
+├── supabase/quick-withdrawals-returns-migration.sql
 ├── proxy.ts
 ├── .env.example
 └── package.json
@@ -207,17 +221,21 @@ Si Windows Defender Firewall pregunta, permite conexiones entrantes en redes pri
 
 ### E. Aplicar la migración WebAuthn en Supabase
 
-Como la base de datos del proyecto ya existe, abre **Supabase → SQL Editor** y ejecuta una sola vez el archivo `supabase/webauthn-migration.sql` incluido en este proyecto actualizado. Esta migración crea las tablas de credenciales/challenges, y revoca el permiso del antiguo RPC de retiros para impedir que se evite la biometría.
+Como la base de datos del proyecto ya existe, abre **Supabase → SQL Editor** y confirma que ya ejecutaste `supabase/webauthn-migration.sql` para crear las tablas de credenciales/challenges y proteger los retiros.
 
-No vuelvas a ejecutar `setup.sql` sobre una base ya configurada; para este cambio utiliza únicamente `webauthn-migration.sql`.
+Después ejecuta **una sola vez** `supabase/webauthn-single-device-migration.sql`. Esta migración conserva una credencial por cuenta (prioriza la última utilizada y, si ninguna se utilizó, la más reciente), elimina las adicionales, crea la auditoría de revocaciones y habilita la función segura que permite a administración quitar el teléfono vinculado.
+
+No vuelvas a ejecutar `setup.sql` sobre una base ya configurada.
 
 ### F. Registrar biometría y retirar
 
 1. Cada trabajador inicia sesión con su propia cuenta en su propio teléfono.
-2. En el panel principal, abre **Seguridad biométrica** y pulsa **Activar biometría en este teléfono**.
+2. En el panel principal, abre **Seguridad biométrica** y pulsa **Vincular este teléfono**.
 3. Android mostrará el diálogo nativo. El trabajador confirma con la huella, rostro o PIN/bloqueo seguro que tenga configurado en el dispositivo.
 4. Para cada retiro, selecciona el insumo y la cantidad y pulsa **Validar biometría y retirar**. El servidor valida la firma WebAuthn y solo entonces registra el movimiento y descuenta el stock.
-5. Cada persona registra su credencial por separado. En un teléfono compartido, cada trabajador debe iniciar sesión con su propia cuenta y registrar su propia credencial.
+5. Cada cuenta puede mantener un solo teléfono vinculado. Si el trabajador cambia de equipo, administración debe abrir `/usuarios`, pulsar **Quitar teléfono** en su cuenta y confirmar. Después el trabajador inicia sesión en el teléfono nuevo y registra su biometría. La revocación queda auditada y el teléfono anterior deja de autorizar retiros.
+6. En **Movimiento rápido**, el trabajador elige la pestaña **Retirar**, busca el insumo y confirma cantidad con biometría. Para devolver materiales no utilizados, elige **Devolver**: aparecen solo retiros propios con cantidad pendiente. La cantidad propuesta es el saldo aún no devuelto; puede reducirla para una devolución parcial. Cada devolución exige la misma verificación biométrica.
+7. Una devolución siempre referencia un retiro original de la misma cuenta. La base de datos bloquea el retiro original durante la operación y rechaza devoluciones acumuladas superiores a la cantidad retirada. La devolución aumenta el stock y agrega un nuevo movimiento; nunca borra ni modifica el retiro original.
 
 WebAuthn exige `userVerification: required`. Esto requiere una verificación local del autenticador, pero Android/Chrome puede ofrecer huella, rostro o PIN/patrón del dispositivo como alternativa. Una página web no puede obligar de forma universal a usar exclusivamente huella digital ni acceder a la imagen/datos biométricos del sensor. La huella no se envía a Supabase: el servidor recibe y verifica una firma criptográfica.
 
@@ -227,16 +245,29 @@ El servidor Next.js debe permanecer encendido y ejecutándose mientras el person
 
 La opción `dev:lan` y mkcert están destinadas a pruebas internas. Para uso permanente en producción, configura un dominio real con certificado HTTPS de una CA pública y despliega el servidor de forma estable; no uses la CA privada de desarrollo como certificado de producción.
 
+
+## Uso rápido: retirar y devolver insumos
+
+En el panel principal, el módulo **Movimiento rápido** tiene dos opciones:
+
+- **Retirar:** busca un insumo por nombre, código o categoría; toca el resultado, ajusta la cantidad con los controles `−` y `+` y confirma con la biometría del teléfono. La aplicación muestra el stock disponible y no permite superar el saldo.
+- **Devolver:** muestra los retiros propios que todavía tienen unidades pendientes de devolución. Al seleccionar uno, propone devolver todo el saldo restante; el trabajador puede reducir la cantidad para registrar una devolución parcial. También se confirma con biometría.
+
+Cada devolución crea un movimiento nuevo asociado al retiro original. El sistema suma la cantidad devuelta al stock, conserva el retiro original en el historial y bloquea desde PostgreSQL cualquier devolución acumulada que exceda lo que se retiró. La devolución está limitada al trabajador que registró el retiro original.
+
+Para activar esta función en una base existente, ejecuta una sola vez `supabase/quick-withdrawals-returns-migration.sql` en Supabase SQL Editor **antes de desplegar esta versión**.
+
 ## 5. Modelo de datos
 
 - `profiles`: nombre y rol de cada usuario asociado a `auth.users`.
 - `products`: catálogo, categoría, unidad, stock actual y stock mínimo.
-- `stock_movements`: libro de ingresos y retiros con usuario, cantidad, stock anterior/posterior, observación y fecha.
+- `stock_movements`: libro de ingresos, retiros y devoluciones con usuario, cantidad, stock anterior/posterior, observación, fecha y `related_movement_id` para identificar el retiro que se está devolviendo.
 
 Los movimientos se insertan mediante funciones SQL transaccionales:
 
 - `register_withdrawal_biometric`: solo puede ejecutarla `service_role` desde la ruta del servidor después de verificar la firma WebAuthn, el challenge, el origen, el RP ID y `userVerification`.
 - `register_stock_entry`: permite ingresar stock únicamente a administradores autenticados.
+- `register_stock_return_biometric`: registra devoluciones parciales/totales después de la verificación WebAuthn y verifica que el usuario sea dueño del retiro original y que exista saldo pendiente.
 - `register_withdrawal`: función heredada del MVP inicial; la migración WebAuthn revoca su ejecución para que no se pueda saltar la autenticación biométrica.
 
 La actualización de stock y la creación del movimiento ocurren dentro de la misma transacción. La fila del producto se bloquea mientras se procesa el movimiento, para evitar que retiros simultáneos consuman el mismo saldo.
@@ -278,3 +309,17 @@ Los permisos están implementados en PostgreSQL mediante RLS y funciones RPC; no
 5. En desarrollo, las cookies usan HTTP para permitir pruebas en una IP privada. En producción se exige HTTPS.
 
 Si la pantalla vuelve al login, borra los datos del sitio para la IP local en el navegador y vuelve a iniciar sesión. Revisa también que `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` correspondan al mismo proyecto Supabase.
+
+## Corrección de compilación para Vercel (Supabase SSR)
+
+Este proyecto requiere `@supabase/ssr` **0.10.0 o superior** porque el adaptador de cookies en `lib/supabase/proxy.ts` usa el segundo argumento `headers` de `setAll`. La dependencia se actualizó a `^0.12.7` para mantener esa firma y evitar que TypeScript intente resolver la sobrecarga antigua/deprecada.
+
+Si ya tenías el proyecto clonado o descargado, actualiza también tu lockfile ejecutando:
+
+```powershell
+npm install @supabase/ssr@^0.12.7
+npm ls @supabase/ssr
+npm run build
+```
+
+Comprueba que `npm ls` muestre `@supabase/ssr@0.12.x`. Debes subir a GitHub tanto `package.json` como `package-lock.json` actualizado. No subas `.env`, `.env.local`, ni claves privadas/certificados.

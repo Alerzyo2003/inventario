@@ -6,6 +6,8 @@ import { assertSameOrigin, errorMessage, getSignedInUser, getWebAuthnConfig } fr
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type AuthenticationPurpose = "withdraw" | "return";
+
 export async function POST(request: NextRequest) {
   const user = await getSignedInUser();
   if (!user) return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
@@ -14,6 +16,9 @@ export async function POST(request: NextRequest) {
     const { rpID, origin } = getWebAuthnConfig();
     const originError = assertSameOrigin(request, origin);
     if (originError) return originError;
+
+    const requestBody = await request.json().catch(() => ({})) as { purpose?: AuthenticationPurpose };
+    const purpose: AuthenticationPurpose = requestBody.purpose === "return" ? "return" : "withdraw";
 
     const admin = createAdminClient();
     const { data: credentials, error: credentialsError } = await admin
@@ -36,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const { data: challenge, error: challengeError } = await admin
       .from("webauthn_challenges")
-      .insert({ user_id: user.id, purpose: "withdraw", challenge: options.challenge })
+      .insert({ user_id: user.id, purpose, challenge: options.challenge })
       .select("id")
       .single();
     if (challengeError) throw challengeError;

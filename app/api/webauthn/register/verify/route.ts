@@ -50,6 +50,22 @@ export async function POST(request: NextRequest) {
     }
 
     const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+
+    // Segunda comprobación: otra solicitud podría haber registrado un teléfono
+    // mientras el usuario completaba el diálogo biométrico del navegador.
+    const { data: existingCredential, error: existingCredentialError } = await admin
+      .from("webauthn_credentials")
+      .select("id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+    if (existingCredentialError) throw existingCredentialError;
+    if (existingCredential) {
+      return NextResponse.json({
+        error: "Esta cuenta ya tiene un teléfono vinculado. Solicita a administración que revoque el anterior antes de registrar otro.",
+      }, { status: 409 });
+    }
+
     const deviceName = (payload.deviceName ?? "Este dispositivo").trim().slice(0, 80) || "Este dispositivo";
     const { error: saveError } = await admin.from("webauthn_credentials").insert({
       user_id: user.id,
@@ -62,7 +78,7 @@ export async function POST(request: NextRequest) {
       device_name: deviceName,
     });
     if (saveError) {
-      if (saveError.code === "23505") return NextResponse.json({ error: "Esta credencial ya está registrada para tu cuenta." }, { status: 409 });
+      if (saveError.code === "23505") return NextResponse.json({ error: "Esta cuenta ya tiene un teléfono vinculado. Solicita a administración que revoque el anterior antes de registrar otro." }, { status: 409 });
       throw saveError;
     }
 

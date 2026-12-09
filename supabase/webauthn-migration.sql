@@ -22,6 +22,10 @@ create table if not exists public.webauthn_credentials (
 create index if not exists webauthn_credentials_user_idx
   on public.webauthn_credentials(user_id, created_at desc);
 
+-- Una sola credencial biométrica activa por usuario.
+create unique index if not exists webauthn_credentials_one_per_user_idx
+  on public.webauthn_credentials(user_id);
+
 create table if not exists public.webauthn_challenges (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
