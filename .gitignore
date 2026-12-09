@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+.DS_Store
+
+# Certificados locales: nunca subir claves privadas ni certificados mkcert.
+/certs/*.pem
+/certs/*.crt
+/certs/*.key
