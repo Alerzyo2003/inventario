@@ -585,3 +585,43 @@ tbody td { font-size: 12px; padding: 15px 14px; }
   /* El botón de confirmar queda siempre a la vista al armar el retiro. */
   .focus-footer { position: sticky; bottom: 0; padding: 11px 0 3px; background: linear-gradient(180deg, rgba(247,248,251,0) 0%, #f7f8fb 22%); z-index: 10; }
 }
+
+/* ============================================================
+   Ajustes de ancho y densidad.
+   1500px de ancho dejaba el nombre y la cantidad a un metro de
+   distancia en las listas. Se acota el ancho de lectura y las
+   alertas pasan a tarjetas, que aprovechan la pantalla ancha
+   sin separar los datos que van juntos.
+   ============================================================ */
+
+.content-area { max-width: 1160px; }
+/* El inventario y el historial sí usan tablas anchas. */
+.content-area:has(.inventory-panel), .content-area:has(.history-panel) { max-width: 1420px; }
+
+/* --- Alertas en tarjetas --- */
+.alert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 11px; }
+.alert-card { display: flex; flex-direction: column; gap: 5px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fcfcfe; }
+.alert-card.critical { border-color: #f0c9ce; background: #fffafa; }
+.alert-card > strong { font-size: 14px; font-weight: 600; color: #383d50; line-height: 1.35; }
+.alert-card > small { color: #9298a8; font-size: 11.5px; line-height: 1.45; }
+.alert-card-foot { display: flex; align-items: baseline; gap: 9px; margin-top: 7px; padding-top: 11px; border-top: 1px solid #f0f1f5; }
+.alert-now { font-family: Manrope, sans-serif; font-size: 19px; font-weight: 700; color: #3c4157; }
+.alert-now small { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; color: #9298a8; }
+.alert-card.critical .alert-now { color: var(--red); }
+.alert-min { color: #9ba1af; font-size: 11.5px; }
+
+/* --- Títulos de bloque en la pantalla de retiro --- */
+.block-title { display: flex; align-items: center; gap: 8px; margin: 0 0 9px 2px; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #9298a8; }
+.block-title span { min-width: 21px; height: 21px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; background: #e9eaf1; color: #6e7488; font-size: 11px; letter-spacing: 0; }
+.cart-block .block-title span { background: var(--purple); color: #fff; }
+
+/* La lista de insumos no empuja el resto de la pantalla hacia abajo. */
+.focus-results.scrollable { max-height: 46vh; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.focus-results.scrollable::-webkit-scrollbar { width: 9px; }
+.focus-results.scrollable::-webkit-scrollbar-thumb { background: #d9dce6; border-radius: 5px; border: 2px solid #f7f8fb; }
+.focus-results.scrollable::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 700px) {
+  .alert-grid { grid-template-columns: 1fr; }
+  .focus-results.scrollable { max-height: 52vh; }
+}

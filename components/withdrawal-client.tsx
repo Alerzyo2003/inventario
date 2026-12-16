@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { startAuthentication } from "@simplewebauthn/browser";
 import {
-  AlertTriangle, ArrowUpRight, Boxes, CheckCircle2, ChevronRight, Fingerprint,
+  AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, Fingerprint,
   Minus, Plus, RotateCcw, Scan, Trash2, Undo2, X,
 } from "lucide-react";
 import { MOVEMENT_PURPOSE, type MovementMode } from "@/lib/webauthn/purposes";
@@ -81,7 +81,7 @@ export function WithdrawalClient({
         const haystack = `${product.name} ${product.category} ${product.sku ?? ""} ${product.barcode ?? ""}`;
         return haystack.toLowerCase().includes(query);
       })
-      .slice(0, 6);
+      .slice(0, 60);
   }, [products, search, inCart]);
 
   const selectedReturn = returnableWithdrawals.find((item) => item.id === withdrawalId);
@@ -281,59 +281,67 @@ export function WithdrawalClient({
               )}
             </div>
 
-            {matches.length > 0 && (
-              <div className="focus-results">
-                {matches.map((product) => (
-                  <button type="button" key={product.id} onClick={() => addToCart(product)}>
-                    <span className="focus-result-main">
-                      <strong>{product.name}</strong>
-                      <small>{product.category}{product.location ? ` · ${product.location}` : ""}</small>
-                    </span>
-                    <span className="focus-result-stock">
-                      {formatNumber(product.stock)} <small>{product.unit}</small>
-                    </span>
-                    <Plus size={20} />
-                  </button>
-                ))}
-              </div>
+            {cart.length > 0 && (
+              <section className="cart-block">
+                <h2 className="block-title">
+                  Tu retiro
+                  <span>{cart.length}</span>
+                </h2>
+                <ul className="cart-list">
+                  {cart.map((item) => (
+                    <li key={item.product_id} className="cart-row">
+                      <div className="cart-row-main">
+                        <strong>{item.name}</strong>
+                        <small>Quedan {formatNumber(item.available)} {item.unit}</small>
+                      </div>
+                      <QuantityStepper
+                        value={item.quantity}
+                        maximum={item.available}
+                        unit={item.unit}
+                        onChange={(next) => updateCartQuantity(item.product_id, next)}
+                      />
+                      <button
+                        type="button"
+                        className="cart-remove"
+                        onClick={() => removeFromCart(item.product_id)}
+                        aria-label={`Quitar ${item.name}`}
+                      >
+                        <Trash2 size={19} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
-            {matches.length === 0 && search && (
-              <p className="focus-empty">No hay insumos con stock que coincidan con «{search}».</p>
-            )}
-
-            {cart.length === 0 ? (
-              <div className="focus-placeholder">
-                <Boxes size={34} />
-                <strong>Tu retiro está vacío</strong>
-                <span>Busca un insumo arriba y tócalo para agregarlo.</span>
-              </div>
-            ) : (
-              <ul className="cart-list">
-                {cart.map((item) => (
-                  <li key={item.product_id} className="cart-row">
-                    <div className="cart-row-main">
-                      <strong>{item.name}</strong>
-                      <small>Quedan {formatNumber(item.available)} {item.unit}</small>
-                    </div>
-                    <QuantityStepper
-                      value={item.quantity}
-                      maximum={item.available}
-                      unit={item.unit}
-                      onChange={(next) => updateCartQuantity(item.product_id, next)}
-                    />
-                    <button
-                      type="button"
-                      className="cart-remove"
-                      onClick={() => removeFromCart(item.product_id)}
-                      aria-label={`Quitar ${item.name}`}
-                    >
-                      <Trash2 size={19} />
+            <section className="results-block">
+              <h2 className="block-title">
+                {search ? "Resultados" : "Insumos disponibles"}
+                <span>{matches.length}</span>
+              </h2>
+              {matches.length ? (
+                <div className="focus-results scrollable">
+                  {matches.map((product) => (
+                    <button type="button" key={product.id} onClick={() => addToCart(product)}>
+                      <span className="focus-result-main">
+                        <strong>{product.name}</strong>
+                        <small>{product.category}{product.location ? ` · ${product.location}` : ""}</small>
+                      </span>
+                      <span className="focus-result-stock">
+                        {formatNumber(product.stock)} <small>{product.unit}</small>
+                      </span>
+                      <Plus size={20} />
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  ))}
+                </div>
+              ) : (
+                <p className="focus-empty">
+                  {search
+                    ? `No hay insumos con stock que coincidan con «${search}».`
+                    : "Ya agregaste todos los insumos disponibles."}
+                </p>
+              )}
+            </section>
           </>
         ) : (
           <>

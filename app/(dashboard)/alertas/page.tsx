@@ -54,24 +54,22 @@ export default async function AlertsPage() {
                   <p>{lowStock.length} {lowStock.length === 1 ? "insumo está" : "insumos están"} en o bajo el mínimo.</p>
                 </div>
               </div>
-              <div className="alert-list">
+              <div className="alert-grid">
                 {lowStock.map((product) => (
-                  <div className="alert-row" key={product.id}>
-                    <div className="alert-main">
-                      <strong>{product.name}</strong>
-                      <small>
-                        {product.category}
-                        {product.supplier ? ` · ${product.supplier}` : ""}
-                        {product.location ? ` · ${product.location}` : ""}
-                      </small>
+                  <article className={`alert-card ${Number(product.stock) === 0 ? "critical" : ""}`} key={product.id}>
+                    <strong>{product.name}</strong>
+                    <small>
+                      {product.category}
+                      {product.supplier ? ` · ${product.supplier}` : ""}
+                      {product.location ? ` · ${product.location}` : ""}
+                    </small>
+                    <div className="alert-card-foot">
+                      <span className="alert-now">
+                        {formatNumber(product.stock)} <small>{product.unit}</small>
+                      </span>
+                      <span className="alert-min">mínimo {formatNumber(product.minimum_stock)}</span>
                     </div>
-                    <div className="alert-value">
-                      <strong className={Number(product.stock) === 0 ? "critical" : ""}>
-                        {formatNumber(product.stock)} {product.unit}
-                      </strong>
-                      <small>mínimo {formatNumber(product.minimum_stock)}</small>
-                    </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             </section>
@@ -86,22 +84,20 @@ export default async function AlertsPage() {
                   <p>{expiring.length} {expiring.length === 1 ? "lote vence" : "lotes vencen"} dentro de 60 días o ya vencieron.</p>
                 </div>
               </div>
-              <div className="alert-list">
+              <div className="alert-grid">
                 {expiring.map((product) => (
-                  <div className="alert-row" key={product.id}>
-                    <div className="alert-main">
-                      <strong>{product.name}</strong>
-                      <small>
-                        {product.batch_code ? `Lote ${product.batch_code}` : "Sin lote registrado"}
-                        {" · "}{formatNumber(product.stock)} {product.unit} en stock
-                      </small>
-                    </div>
-                    <div className="alert-value">
+                  <article className="alert-card" key={product.id}>
+                    <strong>{product.name}</strong>
+                    <small>
+                      {product.batch_code ? `Lote ${product.batch_code}` : "Sin lote registrado"}
+                      {" · "}{formatNumber(product.stock)} {product.unit} en stock
+                    </small>
+                    <div className="alert-card-foot">
                       <span className={`status-pill ${expiryState(product.expiry_date) === "expired" ? "low" : "warning"}`}>
                         {expiryLabel(product.expiry_date)}
                       </span>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             </section>
