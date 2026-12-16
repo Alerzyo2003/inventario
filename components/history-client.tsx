@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Download, Info, Search } from "lucide-react";
+import { ClipboardList, Download, Search } from "lucide-react";
 import { MovementBadge } from "@/components/shared/movement-badge";
 import { downloadCsv, formatDate, formatDateTime, formatNumber } from "@/lib/format";
-import type { Movement, MovementType, UserRole } from "@/lib/types";
+import { movementAuthor, type Movement, type MovementType } from "@/lib/types";
 
 const TYPE_LABELS: Record<MovementType, string> = {
   ingreso: "Ingreso",
@@ -16,14 +16,12 @@ const TYPE_LABELS: Record<MovementType, string> = {
 
 export function HistoryClient({
   movements,
-  role,
   from,
   to,
   type,
   maxRows,
 }: {
   movements: Movement[];
-  role: UserRole;
   from: string;
   to: string;
   type: MovementType | null;
@@ -37,7 +35,7 @@ export function HistoryClient({
     const query = search.trim().toLowerCase();
     if (!query) return movements;
     return movements.filter((movement) => {
-      const haystack = `${movement.products?.name ?? ""} ${movement.profiles?.full_name ?? ""} ${movement.notes ?? ""} ${movement.batch_code ?? ""}`;
+      const haystack = `${movement.products?.name ?? ""} ${movementAuthor(movement)} ${movement.notes ?? ""} ${movement.batch_code ?? ""}`;
       return haystack.toLowerCase().includes(query);
     });
   }, [movements, search]);
@@ -72,7 +70,7 @@ export function HistoryClient({
         movement.products?.unit ?? "",
         movement.stock_before,
         movement.stock_after,
-        movement.profiles?.full_name ?? "Usuario",
+        movementAuthor(movement),
         movement.batch_code ?? "",
         movement.expiry_date ?? "",
         movement.notes ?? "",
@@ -85,19 +83,9 @@ export function HistoryClient({
       <section className="page-heading">
         <p className="eyebrow">TRAZABILIDAD</p>
         <h1>Historial de movimientos</h1>
-        <p>
-          {role === "admin"
-            ? "Consulta quién registró cada ingreso, retiro, devolución o ajuste y cuándo se realizó."
-            : "Consulta tus propios retiros y devoluciones registrados."}
-        </p>
+        <p>Consulta quién registró cada ingreso, retiro, devolución o ajuste y cuándo se realizó.</p>
       </section>
 
-      {role !== "admin" && (
-        <div className="inline-message info">
-          <span><Info size={17} /></span>
-          Por privacidad, aquí ves solo los movimientos registrados con tu cuenta.
-        </div>
-      )}
 
       <section className="panel history-panel">
         <div className="list-toolbar history-toolbar">
@@ -180,7 +168,7 @@ export function HistoryClient({
                     <td data-label="Cantidad">
                       {formatNumber(movement.quantity)} {movement.products?.unit ?? ""}
                     </td>
-                    <td data-label="Responsable">{movement.profiles?.full_name ?? "Usuario"}</td>
+                    <td data-label="Responsable">{movementAuthor(movement)}</td>
                     <td data-label="Stock resultante">
                       {formatNumber(movement.stock_after)} {movement.products?.unit ?? ""}
                       <small className="unit-muted"> (antes {formatNumber(movement.stock_before)})</small>

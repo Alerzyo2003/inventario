@@ -1,19 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { startAuthentication } from "@simplewebauthn/browser";
 import {
-  AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, Fingerprint,
-  Minus, Plus, RotateCcw, Scan, Trash2, Undo2, X,
+  AlertTriangle, ArrowUpRight, CheckCircle2, LogOut, Minus, Plus,
+  RotateCcw, Scan, Trash2, Undo2, X,
 } from "lucide-react";
-import { MOVEMENT_PURPOSE, type MovementMode } from "@/lib/webauthn/purposes";
-import { friendlyBiometricError } from "@/lib/errors";
+import { friendlyError } from "@/lib/errors";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import type { CartItem, Product, ReturnableWithdrawal } from "@/lib/types";
 
 const MAX_CART_ITEMS = 40;
+type Mode = "retiro" | "devolucion";
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
@@ -23,43 +20,32 @@ function clampQuantity(value: number, maximum: number) {
   return round2(Math.min(Math.max(value, 0.01), Math.max(maximum, 0.01)));
 }
 
-async function requestBiometric(mode: MovementMode) {
-  if (!window.isSecureContext || !window.PublicKeyCredential) {
-    throw new Error("La confirmación biométrica requiere abrir la aplicación mediante HTTPS.");
-  }
-
-  const optionsResponse = await fetch("/api/webauthn/authentication/options", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // El propósito sale de la tabla compartida con el servidor.
-    body: JSON.stringify({ purpose: MOVEMENT_PURPOSE[mode] }),
-  });
-  const optionsData = await optionsResponse.json();
-  if (!optionsResponse.ok) {
-    throw new Error(optionsData.error ?? "No se pudo preparar la confirmación biométrica.");
-  }
-
-  const authenticationResponse = await startAuthentication({ optionsJSON: optionsData.options });
-  return { challengeId: optionsData.challengeId, authenticationResponse };
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[1][0] : "")).toUpperCase();
 }
 
 /**
- * Pantalla principal: hacer un retiro, y nada más.
- * El resumen, las alertas y la seguridad biométrica viven en sus propias páginas.
+ * Armar un retiro y confirmarlo. La persona ya se identificó con su PIN,
+ * así que aquí no se vuelve a pedir nada: confirma y el equipo queda
+ * libre para el siguiente.
  */
 export function WithdrawalClient({
+  operator,
   products,
   returnableWithdrawals,
-  hasBiometricDevice,
+  onFinished,
+  onExit,
 }: {
+  operator: { id: string; name: string };
   products: Product[];
   returnableWithdrawals: ReturnableWithdrawal[];
-  hasBiometricDevice: boolean;
+  onFinished: (message: string) => void;
+  onExit: () => void;
 }) {
-  const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [mode, setMode] = useState<MovementMode>("retiro");
+  const [mode, setMode] = useState<Mode>("retiro");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [withdrawalId, setWithdrawalId] = useState("");
@@ -67,7 +53,7 @@ export function WithdrawalClient({
   const [notes, setNotes] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   const inCart = useMemo(() => new Set(cart.map((item) => item.product_id)), [cart]);
 
@@ -87,7 +73,9 @@ export function WithdrawalClient({
   const selectedReturn = returnableWithdrawals.find((item) => item.id === withdrawalId);
   const cartTotal = cart.reduce((total, item) => total + item.quantity, 0);
 
-  function resetForm() {
+  function changeMode(nextMode: Mode) {
+    setMode(nextMode);
+    setMessage(null);
     setCart([]);
     setWithdrawalId("");
     setReturnQuantity("1");
@@ -96,18 +84,12 @@ export function WithdrawalClient({
     setSearch("");
   }
 
-  function changeMode(nextMode: MovementMode) {
-    setMode(nextMode);
-    setMessage(null);
-    resetForm();
-  }
-
   function addToCart(product: Product) {
     setMessage(null);
     setCart((current) => {
       if (current.some((item) => item.product_id === product.id)) return current;
       if (current.length >= MAX_CART_ITEMS) {
-        setMessage({ type: "error", text: `Puedes retirar hasta ${MAX_CART_ITEMS} insumos distintos por vez.` });
+        setMessage(`Puedes retirar hasta ${MAX_CART_ITEMS} insumos distintos por vez.`);
         return current;
       }
       return [...current, {
@@ -150,13 +132,7 @@ export function WithdrawalClient({
     const target = exact ?? (matches.length === 1 ? matches[0] : null);
 
     if (target) addToCart(target);
-    else setMessage({ type: "error", text: "No encontramos un insumo con ese código." });
-  }
-
-  function selectReturn(item: ReturnableWithdrawal) {
-    setWithdrawalId(item.id);
-    setReturnQuantity(String(item.remaining_quantity));
-    setMessage(null);
+    else setMessage("No encontramos un insumo con ese código.");
   }
 
   async function submitMovement(event: FormEvent<HTMLFormElement>) {
@@ -164,41 +140,35 @@ export function WithdrawalClient({
     setMessage(null);
 
     if (mode === "retiro" && cart.length === 0) {
-      setMessage({ type: "error", text: "Agrega al menos un insumo al retiro." });
+      setMessage("Agrega al menos un insumo al retiro.");
       return;
     }
 
     if (mode === "devolucion") {
       if (!selectedReturn) {
-        setMessage({ type: "error", text: "Selecciona el retiro que quieres devolver." });
+        setMessage("Selecciona el retiro que quieres devolver.");
         return;
       }
       const quantity = Number(returnQuantity);
       if (!Number.isFinite(quantity) || quantity <= 0) {
-        setMessage({ type: "error", text: "Ingresa una cantidad mayor que cero." });
+        setMessage("Ingresa una cantidad mayor que cero.");
         return;
       }
       if (quantity > selectedReturn.remaining_quantity) {
-        setMessage({
-          type: "error",
-          text: `Puedes devolver como máximo ${formatNumber(selectedReturn.remaining_quantity)} ${selectedReturn.unit}.`,
-        });
+        setMessage(`Puedes devolver como máximo ${formatNumber(selectedReturn.remaining_quantity)} ${selectedReturn.unit}.`);
         return;
       }
     }
 
     setSubmitting(true);
     try {
-      const biometric = await requestBiometric(mode);
       const endpoint = mode === "retiro" ? "/api/withdrawals" : "/api/returns";
       const payload = mode === "retiro"
         ? {
-            ...biometric,
             items: cart.map((item) => ({ productId: item.product_id, quantity: item.quantity })),
             notes: notes.trim() || null,
           }
         : {
-            ...biometric,
             originalMovementId: withdrawalId,
             quantity: Number(returnQuantity),
             notes: notes.trim() || null,
@@ -209,15 +179,20 @@ export function WithdrawalClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const responseData = await response.json();
-      if (!response.ok) throw new Error(responseData.error ?? "No se pudo registrar el movimiento.");
+      const data = await response.json();
 
-      setMessage({ type: "success", text: responseData.message ?? "Movimiento registrado." });
-      resetForm();
-      router.refresh();
+      if (!response.ok) {
+        // Si la sesión expiró, la única salida es volver a la pantalla inicial.
+        if (data.sessionExpired) {
+          onFinished(data.error ?? "Tu sesión se cerró. Vuelve a elegir tu usuario.");
+          return;
+        }
+        throw new Error(data.error ?? "No se pudo registrar el movimiento.");
+      }
+
+      onFinished(data.message ?? "Movimiento registrado.");
     } catch (error) {
-      setMessage({ type: "error", text: friendlyBiometricError(error, "No se pudo registrar el movimiento.") });
-    } finally {
+      setMessage(friendlyError(error, "No se pudo registrar el movimiento."));
       setSubmitting(false);
     }
   }
@@ -226,16 +201,16 @@ export function WithdrawalClient({
 
   return (
     <div className="focus-stack">
-      {!hasBiometricDevice && (
-        <Link href="/seguridad" className="setup-banner">
-          <Fingerprint size={20} />
-          <span>
-            <strong>Falta vincular tu teléfono</strong>
-            Sin un teléfono vinculado no puedes confirmar retiros. Toca aquí para activarlo.
-          </span>
-          <ChevronRight size={18} />
-        </Link>
-      )}
+      <div className="operator-bar">
+        <span className="operator-initials small">{initials(operator.name)}</span>
+        <span className="operator-bar-text">
+          <strong>{operator.name}</strong>
+          <small>Estás registrando a tu nombre</small>
+        </span>
+        <button type="button" className="operator-exit" onClick={onExit}>
+          <LogOut size={17} /> Salir
+        </button>
+      </div>
 
       <div className="mode-switch" role="tablist" aria-label="Tipo de movimiento">
         <button
@@ -283,10 +258,7 @@ export function WithdrawalClient({
 
             {cart.length > 0 && (
               <section className="cart-block">
-                <h2 className="block-title">
-                  Tu retiro
-                  <span>{cart.length}</span>
-                </h2>
+                <h2 className="block-title">Tu retiro <span>{cart.length}</span></h2>
                 <ul className="cart-list">
                   {cart.map((item) => (
                     <li key={item.product_id} className="cart-row">
@@ -316,8 +288,7 @@ export function WithdrawalClient({
 
             <section className="results-block">
               <h2 className="block-title">
-                {search ? "Resultados" : "Insumos disponibles"}
-                <span>{matches.length}</span>
+                {search ? "Resultados" : "Insumos disponibles"} <span>{matches.length}</span>
               </h2>
               {matches.length ? (
                 <div className="focus-results scrollable">
@@ -352,7 +323,11 @@ export function WithdrawalClient({
                     type="button"
                     key={item.id}
                     className={withdrawalId === item.id ? "selected" : ""}
-                    onClick={() => selectReturn(item)}
+                    onClick={() => {
+                      setWithdrawalId(item.id);
+                      setReturnQuantity(String(item.remaining_quantity));
+                      setMessage(null);
+                    }}
                   >
                     <span className="focus-result-icon"><RotateCcw size={19} /></span>
                     <span className="focus-result-main">
@@ -369,7 +344,7 @@ export function WithdrawalClient({
               <div className="focus-placeholder">
                 <CheckCircle2 size={34} />
                 <strong>No tienes nada por devolver</strong>
-                <span>Los insumos que retires aparecerán aquí si te sobra cantidad.</span>
+                <span>Aquí aparecen los insumos que retiraste y aún no devuelves.</span>
               </div>
             )}
 
@@ -391,29 +366,27 @@ export function WithdrawalClient({
         )}
 
         {canSubmit && (
-          <>
-            {showNotes ? (
-              <input
-                className="focus-notes"
-                type="text"
-                maxLength={300}
-                autoFocus
-                placeholder={mode === "retiro" ? "Ej. Insumos para box 3" : "Ej. No se abrió"}
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            ) : (
-              <button type="button" className="focus-notes-toggle" onClick={() => setShowNotes(true)}>
-                Agregar una observación
-              </button>
-            )}
-          </>
+          showNotes ? (
+            <input
+              className="focus-notes"
+              type="text"
+              maxLength={300}
+              autoFocus
+              placeholder={mode === "retiro" ? "Ej. Insumos para box 3" : "Ej. No se abrió"}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          ) : (
+            <button type="button" className="focus-notes-toggle" onClick={() => setShowNotes(true)}>
+              Agregar una observación
+            </button>
+          )
         )}
 
         {message && (
-          <div className={`inline-message ${message.type}`}>
-            <span>{message.type === "success" ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}</span>
-            {message.text}
+          <div className="inline-message error">
+            <span><AlertTriangle size={18} /></span>
+            {message}
           </div>
         )}
 
@@ -426,12 +399,12 @@ export function WithdrawalClient({
             </p>
           )}
           <button className="focus-confirm" type="submit" disabled={submitting || !canSubmit}>
-            <Fingerprint size={22} />
+            <CheckCircle2 size={22} />
             {submitting
-              ? "Verificando…"
+              ? "Registrando…"
               : mode === "retiro"
-                ? "Confirmar retiro con huella"
-                : "Confirmar devolución con huella"}
+                ? "Confirmar retiro"
+                : "Confirmar devolución"}
           </button>
         </div>
       </form>

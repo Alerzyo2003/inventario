@@ -30,6 +30,21 @@ export type Product = {
 export const PRODUCT_COLUMNS =
   "id, name, sku, barcode, category, unit, stock, minimum_stock, supplier, location, unit_cost, batch_code, expiry_date, is_active, created_at";
 
+export type OperatorOption = {
+  id: string;
+  full_name: string;
+  role_label: string;
+};
+
+/** Operador tal como lo ve administración, con el estado de su PIN. */
+export type OperatorAdmin = OperatorOption & {
+  is_active: boolean;
+  failed_attempts: number;
+  locked_until: string | null;
+  last_used_at: string | null;
+  created_at: string;
+};
+
 export type Movement = {
   id: string;
   movement_type: MovementType;
@@ -43,10 +58,16 @@ export type Movement = {
   created_at: string;
   products: { name: string; unit: string; category: string | null } | null;
   profiles: { full_name: string } | null;
+  operators: { full_name: string } | null;
 };
 
 export const MOVEMENT_COLUMNS =
-  "id, movement_type, related_movement_id, quantity, stock_before, stock_after, notes, batch_code, expiry_date, created_at, products(name, unit, category), profiles(full_name)";
+  "id, movement_type, related_movement_id, quantity, stock_before, stock_after, notes, batch_code, expiry_date, created_at, products(name, unit, category), profiles(full_name), operators(full_name)";
+
+/** Quién hizo el movimiento: el operador identificado con PIN, o la cuenta que lo registró. */
+export function movementAuthor(movement: Pick<Movement, "operators" | "profiles">) {
+  return movement.operators?.full_name ?? movement.profiles?.full_name ?? "Sin identificar";
+}
 
 export type ReturnableWithdrawal = {
   id: string;

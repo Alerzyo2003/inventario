@@ -54,21 +54,3 @@ export function friendlyError(error: unknown, fallback: string): string {
   return rawMessage;
 }
 
-/** Igual que `friendlyError`, pero además interpreta los errores de WebAuthn del navegador. */
-export function friendlyBiometricError(error: unknown, fallback: string): string {
-  if (error instanceof Error) {
-    if (error.name === "NotAllowedError") {
-      return "No se completó la verificación en el teléfono. Vuelve a intentarlo.";
-    }
-    if (error.name === "InvalidStateError") {
-      return "Este dispositivo ya está registrado en otra cuenta.";
-    }
-    if (error.name === "SecurityError") {
-      return "El sitio debe abrirse por HTTPS para usar la huella.";
-    }
-    if (error.name === "AbortError") {
-      return "La verificación se canceló.";
-    }
-  }
-  return friendlyError(error, fallback);
-}
