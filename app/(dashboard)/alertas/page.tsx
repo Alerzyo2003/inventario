@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { expiryLabel, expiryState, formatNumber } from "@/lib/format";
+import { PRODUCT_COLUMNS, type Product } from "@/lib/types";
+
+export default async function AlertsPage() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .eq("is_active", true)
+    .order("name");
+
+  const products = (data ?? []) as Product[];
+
+  const lowStock = products
+    .filter((product) => Number(product.stock) <= Number(product.minimum_stock))
+    .sort((a, b) => Number(a.stock) - Number(b.stock));
+
+  const expiring = products
+    .filter((product) => ["soon", "expired"].includes(expiryState(product.expiry_date)))
+    .sort((a, b) => (a.expiry_date ?? "").localeCompare(b.expiry_date ?? ""));
+
+  return (
+    <div className="page-stack">
+      <section className="page-heading heading-with-action">
+        <div>
+          <p className="eyebrow">REQUIEREN ATENCIÓN</p>
+          <h1>Alertas</h1>
+          <p>Lo que hay que reponer y lo que conviene usar pronto.</p>
+        </div>
+        <Link href="/inventario?filtro=bajo" className="button button-secondary">
+          <Boxes size={18} /> Ir al inventario
+        </Link>
+      </section>
+
+      {lowStock.length === 0 && expiring.length === 0 ? (
+        <section className="panel">
+          <div className="empty-state">
+            <div className="empty-icon success"><CheckCircle2 size={24} /></div>
+            <strong>Todo en orden</strong>
+            <span>No hay insumos bajo el mínimo ni lotes por vencer.</span>
+          </div>
+        </section>
+      ) : (
+        <>
+          {lowStock.length > 0 && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <div className="panel-icon amber"><AlertTriangle size={19} /></div>
+                  <h2>Hay que reponer</h2>
+                  <p>{lowStock.length} {lowStock.length === 1 ? "insumo está" : "insumos están"} en o bajo el mínimo.</p>
+                </div>
+              </div>
+              <div className="alert-list">
+                {lowStock.map((product) => (
+                  <div className="alert-row" key={product.id}>
+                    <div className="alert-main">
+                      <strong>{product.name}</strong>
+                      <small>
+                        {product.category}
+                        {product.supplier ? ` · ${product.supplier}` : ""}
+                        {product.location ? ` · ${product.location}` : ""}
+                      </small>
+                    </div>
+                    <div className="alert-value">
+                      <strong className={Number(product.stock) === 0 ? "critical" : ""}>
+                        {formatNumber(product.stock)} {product.unit}
+                      </strong>
+                      <small>mínimo {formatNumber(product.minimum_stock)}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {expiring.length > 0 && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <div className="panel-icon amber"><CalendarClock size={19} /></div>
+                  <h2>Por vencer</h2>
+                  <p>{expiring.length} {expiring.length === 1 ? "lote vence" : "lotes vencen"} dentro de 60 días o ya vencieron.</p>
+                </div>
+              </div>
+              <div className="alert-list">
+                {expiring.map((product) => (
+                  <div className="alert-row" key={product.id}>
+                    <div className="alert-main">
+                      <strong>{product.name}</strong>
+                      <small>
+                        {product.batch_code ? `Lote ${product.batch_code}` : "Sin lote registrado"}
+                        {" · "}{formatNumber(product.stock)} {product.unit} en stock
+                      </small>
+                    </div>
+                    <div className="alert-value">
+                      <span className={`status-pill ${expiryState(product.expiry_date) === "expired" ? "low" : "warning"}`}>
+                        {expiryLabel(product.expiry_date)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <p className="permission-note">
+            Para descargar la lista de lo que falta comprar, usa <strong>Lista de compra</strong> en Inventario.
+            {" "}
+            <Link className="text-link" href="/inventario?filtro=bajo">
+              Ir ahora <ChevronRight size={14} />
+            </Link>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

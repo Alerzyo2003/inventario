@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardList, Download, Info, Search } from "lucide-react";
-import { MovementBadge } from "@/components/dashboard-client";
+import { MovementBadge } from "@/components/shared/movement-badge";
 import { downloadCsv, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import type { Movement, MovementType, UserRole } from "@/lib/types";
 
