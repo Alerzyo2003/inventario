@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, AlertTriangle, Boxes, ClipboardList, Fingerprint, LayoutDashboard, LogOut, Menu, PackageMinus, Users, X } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, ClipboardList, Contact, LayoutDashboard, LogOut, Menu, PackageMinus, Users, X } from "lucide-react";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
@@ -29,13 +29,13 @@ export function AppShell({ children, profile, email }: { children: React.ReactNo
         { href: "/historial", label: "Historial", icon: ClipboardList },
       ],
     },
-    {
-      label: "TU CUENTA",
+    ...(profile.role === "admin" ? [{
+      label: "ADMINISTRACIÓN",
       items: [
-        { href: "/seguridad", label: "Seguridad", icon: Fingerprint },
-        ...(profile.role === "admin" ? [{ href: "/usuarios", label: "Usuarios", icon: Users }] : []),
+        { href: "/operadores", label: "Operadores", icon: Contact },
+        { href: "/usuarios", label: "Cuentas", icon: Users },
       ],
-    },
+    }] : []),
   ];
 
   const allItems = navigationGroups.flatMap((group) => group.items);

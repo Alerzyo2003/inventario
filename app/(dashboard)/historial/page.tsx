@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { HistoryClient } from "@/components/history-client";
-import { MOVEMENT_COLUMNS, type Movement, type MovementType, type UserRole } from "@/lib/types";
+import { MOVEMENT_COLUMNS, type Movement, type MovementType } from "@/lib/types";
 
 const MOVEMENT_TYPES: MovementType[] = ["ingreso", "retiro", "devolucion", "ajuste"];
 const MAX_ROWS = 1000;
@@ -35,18 +35,11 @@ export default async function HistoryPage({
 
   if (type) query = query.eq("movement_type", type);
 
-  const [{ data }, { data: claimsData }] = await Promise.all([query, supabase.auth.getClaims()]);
-
-  const { data: profileData } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", claimsData?.claims?.sub ?? "")
-    .maybeSingle();
+  const { data } = await query;
 
   return (
     <HistoryClient
       movements={(data ?? []) as unknown as Movement[]}
-      role={(profileData?.role ?? "worker") as UserRole}
       from={from}
       to={to}
       type={type}

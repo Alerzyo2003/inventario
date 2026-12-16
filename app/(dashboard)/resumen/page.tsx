@@ -3,7 +3,7 @@ import { ArrowUpRight, Boxes, CalendarClock, ChevronRight, Clock3, RefreshCw } f
 import { createClient } from "@/lib/supabase/server";
 import { MovementBadge } from "@/components/shared/movement-badge";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { MOVEMENT_COLUMNS, type InventorySummary, type Movement } from "@/lib/types";
+import { MOVEMENT_COLUMNS, movementAuthor, type InventorySummary, type Movement } from "@/lib/types";
 
 const EMPTY_SUMMARY: InventorySummary = {
   total_products: 0,
@@ -86,7 +86,7 @@ export default async function SummaryPage() {
                     <td data-label="Cantidad">
                       {formatNumber(movement.quantity)} {movement.products?.unit ?? ""}
                     </td>
-                    <td data-label="Responsable">{movement.profiles?.full_name ?? "Usuario"}</td>
+                    <td data-label="Responsable">{movementAuthor(movement)}</td>
                     <td data-label="Fecha" className="date-cell">{formatDateTime(movement.created_at)}</td>
                   </tr>
                 ))}

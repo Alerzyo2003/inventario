@@ -49,7 +49,8 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
    | `supabase/migrations/0002_webauthn.sql` | Credenciales y challenges WebAuthn. |
    | `supabase/migrations/0003_webauthn_single_device.sql` | Un solo teléfono por cuenta y auditoría de revocaciones. |
    | `supabase/migrations/0004_retiros_devoluciones.sql` | Tipo de movimiento `devolucion` y RPC `register_stock_return_biometric`. |
-   | `supabase/migrations/0005_gestion_inventario.sql` | Lote y vencimiento, código de barras, proveedor, ubicación y costo; movimiento `ajuste`; retiro de varios insumos con una sola biometría; cálculo de pendientes y del resumen en la base de datos. |
+   | `supabase/migrations/0005_gestion_inventario.sql` | Lote y vencimiento, código de barras, proveedor, ubicación y costo; movimiento `ajuste`; retiro de varios insumos de una vez; cálculo de pendientes y del resumen en la base de datos. |
+   | `supabase/migrations/0006_operadores_pin.sql` | Operadores con PIN cifrado en reemplazo de la huella; `operator_id` en cada movimiento. |
 
    Las migraciones son idempotentes: volver a ejecutarlas no borra datos ni rompe nada.
 
@@ -265,7 +266,7 @@ La opción `dev:lan` y mkcert están destinadas a pruebas internas. Para uso per
 
 En el panel principal, el módulo **Movimiento rápido** tiene dos opciones:
 
-- **Retirar:** busca un insumo por nombre, código o categoría —o escanea su código de barras y presiona Enter— y tócalo para sumarlo al retiro. Puedes agregar hasta 40 insumos distintos, ajustar la cantidad de cada uno con los controles `−` y `+`, y confirmar **todo el retiro con una sola huella**. La aplicación muestra el stock disponible y no permite superar el saldo.
+- **Retirar:** el notebook muestra la grilla con el equipo; tocas tu nombre, escribes tu PIN y quedas identificado. Después buscas el insumo por nombre, código o categoría —o escaneas su código de barras y presionas Enter— y lo tocas para sumarlo al retiro. Puedes agregar hasta 40 insumos distintos y confirmar todo de una vez. Al confirmar, la sesión se cierra sola y el equipo vuelve a la grilla para la siguiente persona.
 - **Devolver:** muestra los retiros propios que todavía tienen unidades pendientes de devolución. Al seleccionar uno, propone devolver todo el saldo restante; el trabajador puede reducir la cantidad para registrar una devolución parcial. También se confirma con biometría.
 
 Cada devolución crea un movimiento nuevo asociado al retiro original. El sistema suma la cantidad devuelta al stock, conserva el retiro original en el historial y bloquea desde PostgreSQL cualquier devolución acumulada que exceda lo que se retiró. La devolución está limitada al trabajador que registró el retiro original.
@@ -281,12 +282,14 @@ Para activar estas funciones en una base existente, ejecuta las migraciones pend
 - `profiles`: nombre y rol de cada usuario asociado a `auth.users`.
 - `products`: catálogo, categoría, unidad, stock actual, stock mínimo, código de barras, proveedor, ubicación, costo unitario, y lote y vencimiento del lote en uso.
 - `product_categories`: catálogo de categorías, para que el mismo nombre no se escriba de dos formas distintas.
-- `stock_movements`: libro de ingresos, retiros, devoluciones y ajustes con usuario, cantidad, stock anterior/posterior, observación, fecha, lote y vencimiento declarados en el ingreso, y `related_movement_id` para identificar el retiro que se está devolviendo.
+- `stock_movements`: libro de ingresos, retiros, devoluciones y ajustes. `operator_id` guarda quién retiró de verdad y `user_id` la cuenta con la que se abrió el equipo. Además cantidad, stock anterior/posterior, observación, fecha, lote y vencimiento declarados en el ingreso, y `related_movement_id` para identificar el retiro que se está devolviendo.
 
 Los movimientos se insertan mediante funciones SQL transaccionales:
 
 - `register_withdrawal_biometric`: solo puede ejecutarla `service_role` desde la ruta del servidor después de verificar la firma WebAuthn, el challenge, el origen, el RP ID y `userVerification`.
-- `register_withdrawal_batch_biometric`: registra en una sola transacción el retiro de varios insumos. Bloquea los productos en orden estable por id para evitar bloqueos cruzados entre retiros simultáneos, y rechaza listas con insumos repetidos. Solo `service_role`.
+- `operators`: las personas que pueden retirar, con su PIN cifrado con bcrypt. El hash nunca sale de la base: el kiosco lee la vista `operator_directory`, que solo expone nombre y cargo.
+- `verify_operator_pin`: comprueba el PIN y bloquea cinco minutos tras cinco intentos fallidos. Solo `service_role`, así que la verificación ocurre siempre en el servidor.
+- `register_withdrawal_batch_operator`: registra en una sola transacción el retiro de varios insumos, atribuido al operador identificado con PIN. Bloquea los productos en orden estable por id para evitar bloqueos cruzados entre retiros simultáneos, y rechaza listas con insumos repetidos. Solo `service_role`.
 - `register_stock_entry`: permite ingresar stock únicamente a administradores autenticados, con lote y vencimiento opcionales.
 - `register_stock_adjustment`: ajusta el stock al conteo físico. Solo administración, y exige un motivo.
 - `get_returnable_withdrawals` y `get_inventory_summary`: calculan en la base de datos los pendientes por devolver y las cifras del panel.

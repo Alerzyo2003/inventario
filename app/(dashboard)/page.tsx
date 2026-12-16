@@ -1,25 +1,22 @@
 import { createClient } from "@/lib/supabase/server";
-import { WithdrawalClient } from "@/components/withdrawal-client";
-import { listUserCredentials } from "@/lib/admin/users";
-import { PRODUCT_COLUMNS, type Product, type ReturnableWithdrawal } from "@/lib/types";
+import { KioskClient } from "@/components/kiosk-client";
+import { PRODUCT_COLUMNS, type OperatorOption, type Product } from "@/lib/types";
 
-/** Pantalla principal: solo retirar y devolver. Nada más compite por la atención. */
-export default async function WithdrawalPage() {
+export const dynamic = "force-dynamic";
+
+/** Notebook compartido: primero quién retira, después qué se lleva. */
+export default async function KioskPage() {
   const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : "";
 
-  const [{ data: productsData }, { data: returnablesData }, credentials] = await Promise.all([
+  const [{ data: operatorsData }, { data: productsData }] = await Promise.all([
+    supabase.from("operator_directory").select("id, full_name, role_label"),
     supabase.from("products").select(PRODUCT_COLUMNS).eq("is_active", true).gt("stock", 0).order("name"),
-    supabase.rpc("get_returnable_withdrawals"),
-    userId ? listUserCredentials(userId) : Promise.resolve([]),
   ]);
 
   return (
-    <WithdrawalClient
+    <KioskClient
+      operators={(operatorsData ?? []) as OperatorOption[]}
       products={(productsData ?? []) as Product[]}
-      returnableWithdrawals={(returnablesData ?? []) as ReturnableWithdrawal[]}
-      hasBiometricDevice={credentials.length > 0}
     />
   );
 }

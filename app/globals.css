@@ -483,11 +483,6 @@ tbody td { font-size: 12px; padding: 15px 14px; }
 /* --- Columna de la pantalla de retiro --- */
 .focus-stack { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 
-/* --- Aviso de teléfono sin vincular --- */
-.setup-banner { display: flex; align-items: center; gap: 13px; padding: 15px 16px; border-radius: 12px; background: var(--amber-soft); border: 1px solid #f0ddb6; color: #92661a; transition: .16s ease; }
-.setup-banner:hover { background: #fdf0d9; }
-.setup-banner > span { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.5; }
-.setup-banner strong { font-size: 13px; font-weight: 700; color: #7d570f; }
 
 /* --- Conmutador Retirar / Devolver --- */
 .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; background: #eceef5; border-radius: 14px; }
@@ -624,4 +619,58 @@ tbody td { font-size: 12px; padding: 15px 14px; }
 @media (max-width: 700px) {
   .alert-grid { grid-template-columns: 1fr; }
   .focus-results.scrollable { max-height: 52vh; }
+}
+
+/* ============================================================
+   Modo kiosco: identificarse con PIN en el notebook compartido.
+   Áreas grandes, pensadas para usar de pie y con guantes puestos.
+   ============================================================ */
+
+.gate { display: flex; flex-direction: column; gap: 22px; padding: 10px 0 4px; }
+.gate-header { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.gate-header h1 { margin: 0; font-family: Manrope, sans-serif; font-size: 27px; font-weight: 800; letter-spacing: -.7px; color: var(--ink); }
+.gate-header p { margin: 0; color: #868c9c; font-size: 14px; }
+.gate-back { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 20px; background: #fff; color: #6e7488; font-size: 12px; font-weight: 600; }
+.gate-back:hover { border-color: #cfc6f5; color: var(--purple-dark); }
+
+/* --- Grilla de personas --- */
+.operator-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 11px; }
+.operator-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 13px; background: #fff; border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--shadow); transition: .15s ease; }
+.operator-card:hover { border-color: #bdb0f2; transform: translateY(-2px); box-shadow: 0 12px 28px rgba(36,39,67,.1); }
+.operator-card strong { font-family: Manrope, sans-serif; font-size: 14px; font-weight: 700; color: #343950; text-align: center; line-height: 1.3; }
+.operator-card small { color: #9298a8; font-size: 11.5px; }
+.operator-initials { width: 56px; height: 56px; margin-bottom: 7px; display: grid; place-items: center; border-radius: 50%; background: var(--purple-soft); color: var(--purple-dark); font-family: Manrope, sans-serif; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
+.operator-initials.small { width: 40px; height: 40px; margin: 0; font-size: 14px; flex: 0 0 40px; }
+
+/* --- Teclado de PIN --- */
+.pin-dots { display: flex; justify-content: center; gap: 13px; }
+.pin-dots span { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #d4d8e2; transition: .14s ease; }
+.pin-dots span.filled { background: var(--purple); border-color: var(--purple); transform: scale(1.12); }
+.pin-error { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; color: var(--red); font-size: 13px; font-weight: 600; }
+.pin-checking { margin: 0; text-align: center; color: #9298a8; font-size: 13px; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; max-width: 300px; margin: 0 auto; width: 100%; }
+.pin-pad button { height: 68px; border: 1px solid var(--line); border-radius: 15px; background: #fff; color: var(--ink); font-family: Manrope, sans-serif; font-size: 25px; font-weight: 600; box-shadow: var(--shadow); transition: .1s ease; }
+.pin-pad button:hover:not(:disabled) { border-color: #bdb0f2; background: #fbfaff; }
+.pin-pad button:active:not(:disabled) { transform: scale(.95); background: var(--purple-soft); }
+.pin-pad button:disabled { opacity: .45; cursor: not-allowed; }
+.pin-pad .pin-delete { display: grid; place-items: center; color: #868c9c; box-shadow: none; background: transparent; border-color: transparent; }
+.pin-pad .pin-delete:hover:not(:disabled) { background: var(--soft); border-color: var(--line); }
+
+/* --- Barra de quién está operando --- */
+.operator-bar { display: flex; align-items: center; gap: 12px; padding: 11px 14px; background: #fff; border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); }
+.operator-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.operator-bar-text strong { font-family: Manrope, sans-serif; font-size: 15px; font-weight: 700; color: #343950; }
+.operator-bar-text small { color: #9298a8; font-size: 11.5px; }
+.operator-exit { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #6e7488; font-size: 13px; font-weight: 600; transition: .15s ease; }
+.operator-exit:hover { border-color: #e8bcc4; background: var(--red-soft); color: var(--red); }
+
+/* --- Confirmación al volver a la pantalla inicial --- */
+.kiosk-confirmation { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--green-soft); border: 1px solid #bfe3d2; color: #1f7a5a; font-size: 14px; font-weight: 600; }
+
+.field-hint { margin: 0; color: #9298a8; font-size: 12px; line-height: 1.55; }
+
+@media (max-width: 700px) {
+  .operator-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+  .gate-header h1 { font-size: 23px; }
+  .pin-pad button { height: 62px; font-size: 23px; }
 }
