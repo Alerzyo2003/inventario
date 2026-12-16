@@ -363,3 +363,265 @@ tbody td strong { color: #393e50; font-weight: 600; }
   .quick-confirm-summary { align-items: flex-start; flex-direction: column; gap: 5px; }
   .quick-confirm-summary strong { text-align: left; }
 }
+
+/* ============================================================
+   0005 — Gestión de inventario: carro de retiro, filtros,
+   acciones por fila, vencimientos y tablas en celular.
+   ============================================================ */
+
+/* --- Estados y badges nuevos --- */
+.status-pill.warning { background: var(--amber-soft); color: #b27c24; }
+.status-pill.low { background: var(--red-soft); color: #b44452; }
+.movement-pill.ajuste { color: #6553c8; background: var(--purple-soft); }
+.inline-message.info { background: #eef4ff; color: #3f5b9b; }
+.loading-note { color: var(--muted); font-size: 10px; margin: 0 0 10px; }
+.row-inactive { opacity: .55; }
+
+/* --- Tarjetas del resumen que llevan a un filtro --- */
+.stat-card-link { display: block; transition: .18s ease; }
+.stat-card-link:hover { border-color: #d6cdfa; transform: translateY(-1px); box-shadow: 0 12px 30px rgba(36,39,67,.07); }
+
+/* --- Chips de filtro --- */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 0 15px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 11px; border-radius: 20px; border: 1px solid #e5e7ef; background: #fff; color: #6c7283; font-size: 10px; font-weight: 600; transition: .16s ease; }
+.filter-chip:hover { border-color: #cfc6f5; color: var(--purple-dark); }
+.filter-chip.active { background: var(--purple-soft); border-color: #cdc2f7; color: var(--purple-dark); }
+.filter-chip span { background: rgba(101,83,200,.12); color: var(--purple-dark); border-radius: 10px; padding: 1px 6px; font-size: 9px; }
+.filter-chip.active span { background: #fff; }
+
+/* --- Acciones por fila --- */
+.actions-column { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: 3px; justify-content: flex-end; }
+.row-actions .icon-button { width: 30px; height: 30px; border-radius: 7px; color: #8b90a0; }
+.row-actions .icon-button:hover:not(:disabled) { background: var(--purple-soft); color: var(--purple-dark); }
+.row-actions .icon-button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* --- Vencimientos --- */
+.expiry-cell { display: inline-flex; align-items: flex-start; gap: 5px; }
+.expiry-cell > span { display: flex; flex-direction: column; gap: 2px; }
+.expiry-cell small { font-size: 9px; color: #a2a7b4; }
+.expiry-cell.soon { color: #b27c24; }
+.expiry-cell.soon small { color: #c68a24; }
+.expiry-cell.expired { color: #b44452; }
+.expiry-cell.expired small { color: var(--red); font-weight: 600; }
+
+/* --- Ajuste de inventario --- */
+.adjust-preview { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.adjust-preview strong.positive { color: #267d5f; }
+.adjust-preview strong.negative { color: #b44452; }
+
+/* --- Carro de retiro --- */
+.quick-hint { margin: -4px 0 0; color: #9298a8; font-size: 10px; }
+.cart-panel { border: 1px solid #ddd5f8; background: #fbfaff; border-radius: 11px; padding: 13px; }
+.cart-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #ece7fb; margin-bottom: 4px; }
+.cart-heading strong { font-family: Manrope, sans-serif; font-size: 12px; color: #36304f; }
+.cart-heading span { color: var(--purple-dark); font-size: 10px; font-weight: 600; }
+.cart-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cart-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0ecfc; }
+.cart-row:last-child { border-bottom: 0; }
+.cart-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cart-row-main strong { font-size: 12px; color: #383d50; font-weight: 600; }
+.cart-row-main small { color: #9298a8; font-size: 10px; }
+.cart-row .quick-quantity-control { flex: 0 0 auto; }
+.cart-remove { color: #b08a93; }
+.cart-remove:hover { background: var(--red-soft); color: var(--red); }
+
+/* --- Filtros del historial --- */
+.history-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 0 0 15px; }
+.history-filters .filter-chips { padding: 0; }
+.history-filters select { width: auto; min-width: 150px; }
+.date-range { display: flex; gap: 9px; }
+.date-range label { display: flex; flex-direction: column; gap: 5px; color: #9298a8; font-size: 10px; font-weight: 600; }
+
+/* --- Tablas como tarjetas en celular --- */
+@media (max-width: 700px) {
+  .table-wrap { overflow-x: visible; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
+  .table-wrap thead { display: none; }
+  .table-wrap table { white-space: normal; }
+  .table-wrap tr { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 9px; background: #fff; }
+  .table-wrap tbody tr:last-child { margin-bottom: 0; }
+  .table-wrap td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; }
+  .table-wrap td::before { content: attr(data-label); color: #9ba1af; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; flex: 0 0 auto; }
+  .table-wrap td:not([data-label])::before { content: none; }
+  .table-wrap td > * { text-align: right; }
+  .notes-cell { max-width: none; }
+  .actions-column { width: auto; }
+  .row-actions { justify-content: flex-end; }
+  .row-actions .icon-button { width: 36px; height: 36px; }
+  .history-filters { flex-direction: column; align-items: stretch; }
+  .history-filters select, .date-range { width: 100%; }
+  .date-range label { flex: 1; }
+  .cart-row { flex-wrap: wrap; }
+  .cart-row-main { flex: 1 1 100%; }
+}
+
+/* ============================================================
+   Rediseño: la pantalla principal hace una sola cosa.
+   Columna centrada, más aire y áreas tocables grandes.
+   ============================================================ */
+
+/* --- Menú agrupado --- */
+.nav-group + .nav-group { margin-top: 20px; }
+.nav-group .sidebar-section-label { padding-bottom: 8px; }
+.nav-link { min-height: 46px; font-size: 13px; }
+
+/* --- Respirar un poco más en todas las pantallas --- */
+thead th { font-size: 10px; letter-spacing: .3px; padding: 13px 14px; }
+tbody td { font-size: 12px; padding: 15px 14px; }
+.product-cell span, .unit-muted, .stat-foot, .date-cell { font-size: 11px; }
+.status-pill, .movement-pill { font-size: 10px; padding: 6px 10px; }
+.panel-heading p, .page-heading p:not(.eyebrow) { font-size: 13px; line-height: 1.55; }
+.panel-heading h2 { letter-spacing: -.3px; }
+.inline-message { font-size: 13px; padding: 13px 14px; border-radius: 10px; line-height: 1.5; }
+.stat-value { letter-spacing: -1px; }
+.stat-label { font-size: 11px; }
+.page-stack { gap: 28px; }
+.empty-state strong { font-size: 14px; }
+.empty-state span { font-size: 12px; line-height: 1.6; }
+
+/* --- Columna de la pantalla de retiro --- */
+.focus-stack { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+/* --- Aviso de teléfono sin vincular --- */
+.setup-banner { display: flex; align-items: center; gap: 13px; padding: 15px 16px; border-radius: 12px; background: var(--amber-soft); border: 1px solid #f0ddb6; color: #92661a; transition: .16s ease; }
+.setup-banner:hover { background: #fdf0d9; }
+.setup-banner > span { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.5; }
+.setup-banner strong { font-size: 13px; font-weight: 700; color: #7d570f; }
+
+/* --- Conmutador Retirar / Devolver --- */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; background: #eceef5; border-radius: 14px; }
+.mode-switch button { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 9px; border: 0; background: transparent; border-radius: 10px; color: #6e7488; font-size: 14px; font-weight: 600; font-family: Manrope, sans-serif; transition: .16s ease; }
+.mode-switch button:hover { color: #3c4157; }
+.mode-switch button.active { background: #fff; color: var(--purple-dark); box-shadow: 0 2px 8px rgba(38,40,62,.09); }
+.mode-count { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; background: var(--purple); color: #fff; font-size: 11px; font-weight: 700; }
+
+/* --- Formulario --- */
+.focus-form { display: flex; flex-direction: column; gap: 16px; }
+
+.focus-search { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; color: #9aa0ae; box-shadow: var(--shadow); transition: .16s ease; }
+.focus-search:focus-within { border-color: #bdb0f2; box-shadow: 0 0 0 4px rgba(101,83,200,.1); }
+.focus-search input { flex: 1; min-width: 0; height: 56px; border: 0; padding: 0; background: transparent; color: var(--ink); font-size: 16px; box-shadow: none !important; }
+.focus-search input::placeholder { color: #a8adbb; }
+.focus-search > button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a0a5b3; }
+.focus-search > button:hover { background: var(--soft); color: #666c7d; }
+
+/* --- Resultados de búsqueda --- */
+.focus-results { display: flex; flex-direction: column; gap: 7px; }
+.focus-results button { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 12px 15px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); transition: .14s ease; }
+.focus-results button:hover { border-color: #c6baf6; background: #fcfbff; }
+.focus-results button.selected { border-color: var(--purple); background: var(--purple-soft); }
+.focus-result-icon { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: var(--purple-soft); color: var(--purple-dark); }
+.focus-result-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.focus-result-main strong { font-size: 14px; font-weight: 600; }
+.focus-result-main small { color: #9298a8; font-size: 12px; }
+.focus-result-stock { flex: 0 0 auto; text-align: right; font-size: 14px; font-weight: 700; font-family: Manrope, sans-serif; color: #3c4157; }
+.focus-result-stock small { display: block; margin-top: 2px; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 500; color: #9298a8; }
+.focus-results > button > svg:last-child { color: var(--purple); flex: 0 0 auto; }
+.return-list button { min-height: 70px; }
+
+.focus-empty { margin: 0; padding: 14px 2px; color: #9298a8; font-size: 13px; }
+
+/* --- Estado vacío --- */
+.focus-placeholder { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 44px 20px; text-align: center; color: #b2b7c3; background: #fff; border: 1px dashed #dfe2ec; border-radius: 14px; }
+.focus-placeholder strong { color: #5d6376; font-size: 14px; font-family: Manrope, sans-serif; }
+.focus-placeholder span { color: #9298a8; font-size: 12.5px; line-height: 1.6; max-width: 300px; }
+
+/* --- Carro --- */
+.cart-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.cart-row { display: flex; align-items: center; gap: 12px; padding: 13px 15px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.cart-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cart-row-main strong { font-size: 14px; font-weight: 600; color: #383d50; }
+.cart-row-main small { color: #9298a8; font-size: 12px; }
+.cart-remove { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #b4939a; transition: .14s ease; }
+.cart-remove:hover { background: var(--red-soft); color: var(--red); }
+
+/* --- Control de cantidad --- */
+.stepper { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; background: var(--soft); border-radius: 11px; padding: 3px; }
+.stepper button { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 9px; background: #fff; color: #5a6072; box-shadow: 0 1px 3px rgba(38,40,62,.08); transition: .14s ease; }
+.stepper button:hover:not(:disabled) { background: var(--purple-soft); color: var(--purple-dark); }
+.stepper button:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+.stepper input { width: 62px; height: 42px; border: 0; background: transparent; text-align: center; font-size: 16px; font-weight: 700; font-family: Manrope, sans-serif; color: var(--ink); box-shadow: none !important; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.focus-quantity { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.focus-quantity strong { display: block; font-size: 14px; font-weight: 600; color: #383d50; }
+.focus-quantity small { display: block; margin-top: 3px; color: #9298a8; font-size: 12px; }
+
+/* --- Observación --- */
+.focus-notes-toggle { align-self: flex-start; padding: 4px 0; border: 0; background: transparent; color: var(--purple-dark); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.focus-notes { height: 50px; padding: 0 15px; border: 1px solid var(--line); border-radius: 11px; background: #fff; font-size: 14px; }
+
+/* --- Pie de confirmación --- */
+.focus-footer { display: flex; flex-direction: column; gap: 11px; padding-top: 3px; }
+.focus-total { margin: 0; text-align: center; color: #6e7488; font-size: 13px; }
+.focus-total + .focus-confirm { margin-top: -2px; }
+.focus-confirm { min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 11px; border: 0; border-radius: 14px; background: var(--purple); color: #fff; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 700; box-shadow: 0 8px 22px rgba(101,83,200,.26); transition: .16s ease; }
+.focus-confirm:hover:not(:disabled) { background: var(--purple-dark); }
+.focus-confirm:disabled { background: #c9ccd8; box-shadow: none; cursor: not-allowed; }
+
+/* --- Listas de alertas --- */
+.alert-list { display: flex; flex-direction: column; }
+.alert-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 0; border-bottom: 1px solid #f0f1f5; }
+.alert-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.alert-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.alert-main strong { font-size: 14px; font-weight: 600; color: #383d50; }
+.alert-main small { color: #9298a8; font-size: 12px; }
+.alert-value { flex: 0 0 auto; text-align: right; }
+.alert-value > strong { font-family: Manrope, sans-serif; font-size: 16px; font-weight: 700; color: #3c4157; }
+.alert-value > strong.critical { color: var(--red); }
+.alert-value > small { display: block; margin-top: 3px; color: #9ba1af; font-size: 11px; }
+
+/* --- Celular --- */
+@media (max-width: 700px) {
+  .focus-stack { gap: 15px; }
+  .focus-search { height: 56px; }
+  .focus-search input { height: 52px; }
+  .cart-row { flex-wrap: wrap; row-gap: 11px; }
+  .cart-row-main { flex: 1 1 100%; }
+  .stepper { flex: 1; justify-content: center; }
+  .focus-quantity { flex-direction: column; align-items: stretch; gap: 12px; }
+  .alert-row { align-items: flex-start; }
+  /* El botón de confirmar queda siempre a la vista al armar el retiro. */
+  .focus-footer { position: sticky; bottom: 0; padding: 11px 0 3px; background: linear-gradient(180deg, rgba(247,248,251,0) 0%, #f7f8fb 22%); z-index: 10; }
+}
+
+/* ============================================================
+   Ajustes de ancho y densidad.
+   1500px de ancho dejaba el nombre y la cantidad a un metro de
+   distancia en las listas. Se acota el ancho de lectura y las
+   alertas pasan a tarjetas, que aprovechan la pantalla ancha
+   sin separar los datos que van juntos.
+   ============================================================ */
+
+.content-area { max-width: 1160px; }
+/* El inventario y el historial sí usan tablas anchas. */
+.content-area:has(.inventory-panel), .content-area:has(.history-panel) { max-width: 1420px; }
+
+/* --- Alertas en tarjetas --- */
+.alert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 11px; }
+.alert-card { display: flex; flex-direction: column; gap: 5px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fcfcfe; }
+.alert-card.critical { border-color: #f0c9ce; background: #fffafa; }
+.alert-card > strong { font-size: 14px; font-weight: 600; color: #383d50; line-height: 1.35; }
+.alert-card > small { color: #9298a8; font-size: 11.5px; line-height: 1.45; }
+.alert-card-foot { display: flex; align-items: baseline; gap: 9px; margin-top: 7px; padding-top: 11px; border-top: 1px solid #f0f1f5; }
+.alert-now { font-family: Manrope, sans-serif; font-size: 19px; font-weight: 700; color: #3c4157; }
+.alert-now small { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; color: #9298a8; }
+.alert-card.critical .alert-now { color: var(--red); }
+.alert-min { color: #9ba1af; font-size: 11.5px; }
+
+/* --- Títulos de bloque en la pantalla de retiro --- */
+.block-title { display: flex; align-items: center; gap: 8px; margin: 0 0 9px 2px; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #9298a8; }
+.block-title span { min-width: 21px; height: 21px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; background: #e9eaf1; color: #6e7488; font-size: 11px; letter-spacing: 0; }
+.cart-block .block-title span { background: var(--purple); color: #fff; }
+
+/* La lista de insumos no empuja el resto de la pantalla hacia abajo. */
+.focus-results.scrollable { max-height: 46vh; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.focus-results.scrollable::-webkit-scrollbar { width: 9px; }
+.focus-results.scrollable::-webkit-scrollbar-thumb { background: #d9dce6; border-radius: 5px; border: 2px solid #f7f8fb; }
+.focus-results.scrollable::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 700px) {
+  .alert-grid { grid-template-columns: 1fr; }
+  .focus-results.scrollable { max-height: 52vh; }
+}

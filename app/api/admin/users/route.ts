@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { listManagedUsers } from "@/lib/admin/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,14 +10,6 @@ type UserPayload = {
   full_name?: unknown;
   email?: unknown;
   password?: unknown;
-};
-
-type AdminCredentialSummary = {
-  id: string;
-  user_id: string;
-  device_name: string;
-  created_at: string;
-  last_used_at: string | null;
 };
 
 async function verifyAdmin() {
@@ -44,43 +37,7 @@ export async function GET() {
   if ("response" in authorization) return authorization.response;
 
   try {
-    const admin = createAdminClient();
-    const [
-      { data: authData, error: authError },
-      { data: profiles, error: profilesError },
-      { data: credentials, error: credentialsError },
-    ] = await Promise.all([
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-      admin.from("profiles").select("id, full_name, role, created_at").order("full_name"),
-      admin.from("webauthn_credentials").select("id, user_id, device_name, created_at, last_used_at").order("created_at", { ascending: false }),
-    ]);
-
-    if (authError) throw authError;
-    if (profilesError) throw profilesError;
-    if (credentialsError) throw credentialsError;
-
-    const profilesById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
-    const credentialsByUserId = new Map<string, AdminCredentialSummary>();
-    // La consulta está ordenada de más reciente a más antigua; conserva la primera.
-    for (const credential of (credentials ?? []) as AdminCredentialSummary[]) {
-      if (!credentialsByUserId.has(credential.user_id)) {
-        credentialsByUserId.set(credential.user_id, credential);
-      }
-    }
-    const users = (authData?.users ?? []).map((authUser) => {
-      const profile = profilesById.get(authUser.id);
-      return {
-        id: authUser.id,
-        email: authUser.email ?? "",
-        full_name: profile?.full_name ?? authUser.user_metadata?.full_name ?? "Usuario",
-        role: profile?.role ?? "worker",
-        created_at: authUser.created_at,
-        email_confirmed: Boolean(authUser.email_confirmed_at),
-        biometric_credential: credentialsByUserId.get(authUser.id) ?? null,
-      };
-    }).sort((a, b) => a.full_name.localeCompare(b.full_name, "es"));
-
-    return NextResponse.json({ users });
+    return NextResponse.json({ users: await listManagedUsers() });
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudieron cargar los usuarios.";
     return NextResponse.json({ error: message }, { status: 500 });

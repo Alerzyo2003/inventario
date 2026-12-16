@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { UsersClient } from "@/components/users-client";
 import { createClient } from "@/lib/supabase/server";
+import { listManagedUsers } from "@/lib/admin/users";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,7 @@ export default async function UsersPage() {
 
   if (profile?.role !== "admin") redirect("/");
 
-  return <UsersClient />;
+  // Se renderiza con las cuentas ya cargadas en el servidor.
+  const users = await listManagedUsers();
+  return <UsersClient initialUsers={users} />;
 }
