@@ -62,7 +62,7 @@ export function AppShell({ children, profile, email }: { children: React.ReactNo
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Abrir menú" onClick={() => setMobileOpen(true)}><Menu size={21} /></button>
           <div className="topbar-context"><span>Clínica Dignidad</span><span className="crumb-divider">/</span><strong>{pageLabel}</strong></div>
-          <div className="user-chip">
+          <div className="user-chip" title={email}>
             <div className="avatar">{profile.full_name.slice(0, 1).toUpperCase()}</div>
             <div className="user-chip-text"><strong>{profile.full_name}</strong><span>{profile.role === "admin" ? "Administrador" : "Colaborador"}</span></div>
           </div>

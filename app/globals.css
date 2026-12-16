@@ -363,3 +363,95 @@ tbody td strong { color: #393e50; font-weight: 600; }
   .quick-confirm-summary { align-items: flex-start; flex-direction: column; gap: 5px; }
   .quick-confirm-summary strong { text-align: left; }
 }
+
+/* ============================================================
+   0005 — Gestión de inventario: carro de retiro, filtros,
+   acciones por fila, vencimientos y tablas en celular.
+   ============================================================ */
+
+/* --- Estados y badges nuevos --- */
+.status-pill.warning { background: var(--amber-soft); color: #b27c24; }
+.status-pill.low { background: var(--red-soft); color: #b44452; }
+.movement-pill.ajuste { color: #6553c8; background: var(--purple-soft); }
+.inline-message.info { background: #eef4ff; color: #3f5b9b; }
+.loading-note { color: var(--muted); font-size: 10px; margin: 0 0 10px; }
+.row-inactive { opacity: .55; }
+
+/* --- Tarjetas del resumen que llevan a un filtro --- */
+.stat-card-link { display: block; transition: .18s ease; }
+.stat-card-link:hover { border-color: #d6cdfa; transform: translateY(-1px); box-shadow: 0 12px 30px rgba(36,39,67,.07); }
+
+/* --- Chips de filtro --- */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 0 15px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 11px; border-radius: 20px; border: 1px solid #e5e7ef; background: #fff; color: #6c7283; font-size: 10px; font-weight: 600; transition: .16s ease; }
+.filter-chip:hover { border-color: #cfc6f5; color: var(--purple-dark); }
+.filter-chip.active { background: var(--purple-soft); border-color: #cdc2f7; color: var(--purple-dark); }
+.filter-chip span { background: rgba(101,83,200,.12); color: var(--purple-dark); border-radius: 10px; padding: 1px 6px; font-size: 9px; }
+.filter-chip.active span { background: #fff; }
+
+/* --- Acciones por fila --- */
+.actions-column { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: 3px; justify-content: flex-end; }
+.row-actions .icon-button { width: 30px; height: 30px; border-radius: 7px; color: #8b90a0; }
+.row-actions .icon-button:hover:not(:disabled) { background: var(--purple-soft); color: var(--purple-dark); }
+.row-actions .icon-button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* --- Vencimientos --- */
+.expiry-cell { display: inline-flex; align-items: flex-start; gap: 5px; }
+.expiry-cell > span { display: flex; flex-direction: column; gap: 2px; }
+.expiry-cell small { font-size: 9px; color: #a2a7b4; }
+.expiry-cell.soon { color: #b27c24; }
+.expiry-cell.soon small { color: #c68a24; }
+.expiry-cell.expired { color: #b44452; }
+.expiry-cell.expired small { color: var(--red); font-weight: 600; }
+
+/* --- Ajuste de inventario --- */
+.adjust-preview { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.adjust-preview strong.positive { color: #267d5f; }
+.adjust-preview strong.negative { color: #b44452; }
+
+/* --- Carro de retiro --- */
+.quick-hint { margin: -4px 0 0; color: #9298a8; font-size: 10px; }
+.cart-panel { border: 1px solid #ddd5f8; background: #fbfaff; border-radius: 11px; padding: 13px; }
+.cart-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #ece7fb; margin-bottom: 4px; }
+.cart-heading strong { font-family: Manrope, sans-serif; font-size: 12px; color: #36304f; }
+.cart-heading span { color: var(--purple-dark); font-size: 10px; font-weight: 600; }
+.cart-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cart-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0ecfc; }
+.cart-row:last-child { border-bottom: 0; }
+.cart-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cart-row-main strong { font-size: 12px; color: #383d50; font-weight: 600; }
+.cart-row-main small { color: #9298a8; font-size: 10px; }
+.cart-row .quick-quantity-control { flex: 0 0 auto; }
+.cart-remove { color: #b08a93; }
+.cart-remove:hover { background: var(--red-soft); color: var(--red); }
+
+/* --- Filtros del historial --- */
+.history-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 0 0 15px; }
+.history-filters .filter-chips { padding: 0; }
+.history-filters select { width: auto; min-width: 150px; }
+.date-range { display: flex; gap: 9px; }
+.date-range label { display: flex; flex-direction: column; gap: 5px; color: #9298a8; font-size: 10px; font-weight: 600; }
+
+/* --- Tablas como tarjetas en celular --- */
+@media (max-width: 700px) {
+  .table-wrap { overflow-x: visible; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
+  .table-wrap thead { display: none; }
+  .table-wrap table { white-space: normal; }
+  .table-wrap tr { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 9px; background: #fff; }
+  .table-wrap tbody tr:last-child { margin-bottom: 0; }
+  .table-wrap td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; }
+  .table-wrap td::before { content: attr(data-label); color: #9ba1af; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; flex: 0 0 auto; }
+  .table-wrap td:not([data-label])::before { content: none; }
+  .table-wrap td > * { text-align: right; }
+  .notes-cell { max-width: none; }
+  .actions-column { width: auto; }
+  .row-actions { justify-content: flex-end; }
+  .row-actions .icon-button { width: 36px; height: 36px; }
+  .history-filters { flex-direction: column; align-items: stretch; }
+  .history-filters select, .date-range { width: 100%; }
+  .date-range label { flex: 1; }
+  .cart-row { flex-wrap: wrap; }
+  .cart-row-main { flex: 1 1 100%; }
+}

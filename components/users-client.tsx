@@ -1,34 +1,22 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Fingerprint, LoaderCircle, Mail, Plus, ShieldCheck, Smartphone, Trash2, UserPlus, Users } from "lucide-react";
-
-type ManagedUser = {
-  id: string;
-  email: string;
-  full_name: string;
-  role: "admin" | "worker";
-  created_at: string;
-  email_confirmed: boolean;
-  biometric_credential: {
-    id: string;
-    device_name: string;
-    created_at: string;
-    last_used_at: string | null;
-  } | null;
-};
+import type { ManagedUser } from "@/lib/admin/users";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-CL", { dateStyle: "medium" }).format(new Date(value));
 }
 
-export function UsersClient() {
-  const [users, setUsers] = useState<ManagedUser[]>([]);
+export function UsersClient({ initialUsers }: { initialUsers: ManagedUser[] }) {
+  // La primera carga llega renderizada desde el servidor: ya no hay
+  // una consulta extra del navegador al montar el componente.
+  const [users, setUsers] = useState<ManagedUser[]>(initialUsers);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -48,8 +36,6 @@ export function UsersClient() {
       setLoading(false);
     }
   }, []);
-
-  useEffect(() => { void loadUsers(); }, [loadUsers]);
 
   async function revokeBiometric(user: ManagedUser) {
     const credential = user.biometric_credential;

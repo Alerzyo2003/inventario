@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { verifyAuthenticationResponse, type AuthenticationResponseJSON } from "@simplewebauthn/server";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { assertSameOrigin, errorMessage, getSignedInUser, getWebAuthnConfig } from "@/lib/webauthn/server";
+import { assertSameOrigin, getSignedInUser, getWebAuthnConfig } from "@/lib/webauthn/server";
+import { claimChallengeAndVerify } from "@/lib/webauthn/verify";
+import { friendlyError } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,80 +21,50 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Tu sesión expiró. Vuelve a iniciar sesión." }, { status: 401 });
 
   try {
-    const { rpID, origin } = getWebAuthnConfig();
+    const { origin } = getWebAuthnConfig();
     const originError = assertSameOrigin(request, origin);
     if (originError) return originError;
 
     const payload = await request.json() as Payload;
     const quantity = Number(payload.quantity);
     const notes = typeof payload.notes === "string" ? payload.notes.trim() : "";
+
     if (!payload.challengeId || !payload.authenticationResponse?.id || !payload.originalMovementId) {
       return NextResponse.json({ error: "Faltan datos para procesar la devolución." }, { status: 400 });
     }
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000) {
       return NextResponse.json({ error: "La cantidad debe ser mayor que cero y válida." }, { status: 400 });
     }
-    if (notes.length > 300) return NextResponse.json({ error: "La observación no puede superar los 300 caracteres." }, { status: 400 });
-
-    const admin = createAdminClient();
-    const now = new Date().toISOString();
-    const { data: challenge, error: challengeError } = await admin
-      .from("webauthn_challenges")
-      .update({ used_at: now })
-      .eq("id", payload.challengeId)
-      .eq("user_id", user.id)
-      .eq("purpose", "return")
-      .is("used_at", null)
-      .gt("expires_at", now)
-      .select("challenge")
-      .maybeSingle();
-    if (challengeError) throw challengeError;
-    if (!challenge) return NextResponse.json({ error: "La confirmación biométrica expiró o ya fue utilizada. Vuelve a intentarlo." }, { status: 400 });
-
-    const { data: credential, error: credentialError } = await admin
-      .from("webauthn_credentials")
-      .select("id, credential_id, public_key, counter, transports")
-      .eq("credential_id", payload.authenticationResponse.id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (credentialError) throw credentialError;
-    if (!credential) return NextResponse.json({ error: "Esta huella no está registrada en tu cuenta." }, { status: 403 });
-
-    const verification = await verifyAuthenticationResponse({
-      response: payload.authenticationResponse,
-      expectedChallenge: challenge.challenge,
-      expectedOrigin: origin,
-      expectedRPID: rpID,
-      credential: {
-        id: credential.credential_id,
-        publicKey: new Uint8Array(Buffer.from(credential.public_key, "base64")),
-        counter: Number(credential.counter),
-        transports: credential.transports ?? [],
-      },
-      requireUserVerification: true,
-    });
-    if (!verification.verified || !verification.authenticationInfo) {
-      return NextResponse.json({ error: "La verificación biométrica no fue válida." }, { status: 403 });
+    if (notes.length > 300) {
+      return NextResponse.json({ error: "La observación no puede superar los 300 caracteres." }, { status: 400 });
     }
 
-    const { data: updatedCredential, error: counterError } = await admin.from("webauthn_credentials").update({
-      counter: verification.authenticationInfo.newCounter,
-      last_used_at: now,
-    }).eq("id", credential.id).eq("user_id", user.id).select("id").maybeSingle();
-    if (counterError) throw counterError;
-    if (!updatedCredential) return NextResponse.json({ error: "Este teléfono fue desvinculado por administración. Solicita registrar el nuevo dispositivo." }, { status: 403 });
+    const verification = await claimChallengeAndVerify({
+      userId: user.id,
+      purpose: "return",
+      challengeId: payload.challengeId,
+      authenticationResponse: payload.authenticationResponse,
+    });
+    if (!verification.ok) {
+      return NextResponse.json({ error: verification.error }, { status: verification.status });
+    }
 
+    const admin = createAdminClient();
     const { data: movementId, error: movementError } = await admin.rpc("register_stock_return_biometric", {
       p_user_id: user.id,
-      p_credential_id: credential.id,
+      p_credential_id: verification.credentialRowId,
       p_original_movement_id: payload.originalMovementId,
       p_quantity: quantity,
       p_notes: notes || null,
     });
     if (movementError) throw movementError;
 
-    return NextResponse.json({ success: true, movementId, message: "Biometría validada. Devolución registrada y stock actualizado." });
+    return NextResponse.json({
+      success: true,
+      movementId,
+      message: "Devolución registrada y stock actualizado.",
+    });
   } catch (error) {
-    return NextResponse.json({ error: errorMessage(error, "No se pudo registrar la devolución.") }, { status: 400 });
+    return NextResponse.json({ error: friendlyError(error, "No se pudo registrar la devolución.") }, { status: 400 });
   }
 }

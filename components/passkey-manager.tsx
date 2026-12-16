@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { platformAuthenticatorIsAvailable, startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint, ShieldCheck, Smartphone } from "lucide-react";
+import { friendlyBiometricError, friendlyError } from "@/lib/errors";
+import { formatDate } from "@/lib/format";
 
 type CredentialSummary = { id: string; device_name: string; created_at: string; last_used_at: string | null };
 
-export function PasskeyManager() {
-  const [credentials, setCredentials] = useState<CredentialSummary[]>([]);
+export function PasskeyManager({ initialCredentials }: { initialCredentials: CredentialSummary[] }) {
+  // El estado inicial viene del servidor; solo se vuelve a consultar
+  // después de vincular un teléfono nuevo.
+  const [credentials, setCredentials] = useState<CredentialSummary[]>(initialCredentials);
   const [deviceName, setDeviceName] = useState("Mi teléfono");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const loadCredentials = useCallback(async () => {
@@ -21,13 +25,11 @@ export function PasskeyManager() {
       if (!response.ok) throw new Error(data.error ?? "No se pudieron consultar los dispositivos.");
       setCredentials(data.credentials ?? []);
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "No se pudo consultar la seguridad biométrica." });
+      setMessage({ type: "error", text: friendlyError(error, "No se pudo consultar la seguridad biométrica.") });
     } finally {
       setLoading(false);
     }
   }, []);
-
-  useEffect(() => { void loadCredentials(); }, [loadCredentials]);
 
   async function registerDevice() {
     setBusy(true);
@@ -55,7 +57,7 @@ export function PasskeyManager() {
       setMessage({ type: "success", text: verifyData.message ?? "Dispositivo registrado." });
       await loadCredentials();
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "No se pudo registrar la biometría." });
+      setMessage({ type: "error", text: friendlyBiometricError(error, "No se pudo registrar la biometría.") });
     } finally {
       setBusy(false);
     }
@@ -77,7 +79,7 @@ export function PasskeyManager() {
           {credentials.map((credential) => (
             <div className="passkey-row" key={credential.id}>
               <div className="product-symbol"><Smartphone size={17} /></div>
-              <div className="compact-main"><strong>{credential.device_name}</strong><span>Registrado el {new Intl.DateTimeFormat("es-CL", { dateStyle: "medium" }).format(new Date(credential.created_at))}</span></div>
+              <div className="compact-main"><strong>{credential.device_name}</strong><span>Registrado el {formatDate(credential.created_at.slice(0, 10))}</span></div>
               <ShieldCheck size={18} className="passkey-ok" />
             </div>
           ))}

@@ -7,7 +7,13 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
 - Inicio de sesión con correo y contraseña (Supabase Auth).
 - Perfiles `admin` y `worker`.
 - Trabajadores: pueden consultar insumos, registrar retiros rápidos y devolver total o parcialmente insumos retirados que no utilizaron.
-- Administración: puede crear productos e ingresar/reposicionar stock.
+- Administración: puede crear y **editar** insumos, ingresar/reposicionar stock, **ajustar el inventario** contra el conteo físico y **desactivar/reactivar** insumos sin perder su historial.
+- **Retiro de varios insumos con una sola verificación biométrica**: se arma el retiro completo en un carro y se confirma una vez.
+- **Lote y fecha de vencimiento** por insumo, con alertas de lo que vence dentro de 60 días.
+- **Código de barras, proveedor, ubicación y costo unitario** por insumo. El buscador acepta lector de códigos: escanear + Enter agrega el insumo al retiro.
+- **Exportación a CSV** (compatible con Excel) del inventario y del historial, y generación de **lista de compra** con la cantidad sugerida de lo que está bajo el mínimo.
+- Filtros rápidos por stock bajo, sin stock, por vencer e inactivos; filtro por categoría y ordenamiento por stock, categoría o vencimiento.
+- Catálogo de categorías compartido, para evitar duplicados por tipeo ("Odontología" vs "odontologia").
 - Historial de movimientos con responsable, fecha, tipo, cantidad, saldo posterior y vínculo entre devolución y retiro original.
 - Panel de administración en `/usuarios` para crear cuentas individuales de trabajadores y revisar el personal con acceso.
 - Aplicación web instalable (PWA): puede agregarse a la pantalla de inicio del teléfono.
@@ -16,8 +22,9 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
 - Las revocaciones quedan registradas en `webauthn_credential_audit` con el administrador responsable.
 - Cada retiro exige verificación local del teléfono (`userVerification: required`) y validación criptográfica en el servidor.
 - El RPC de retiro biométrico solo queda disponible para `service_role`; se revoca el RPC directo anterior.
-- Alertas visuales cuando `stock <= minimum_stock`.
-- Registro transaccional de retiros, ingresos y devoluciones con bloqueo de fila en PostgreSQL. Las devoluciones parciales no pueden superar lo retirado menos lo ya devuelto.
+- Alertas visuales cuando `stock <= minimum_stock` y cuando un lote está próximo a vencer o vencido.
+- Tablas legibles en celular: en pantallas angostas cada fila se muestra como tarjeta.
+- Registro transaccional de retiros, ingresos, devoluciones y ajustes con bloqueo de fila en PostgreSQL. Un retiro de varios insumos es atómico: si falta stock de uno, no se descuenta ninguno. Las devoluciones parciales no pueden superar lo retirado menos lo ya devuelto.
 - Row Level Security (RLS) en todas las tablas expuestas.
 - El historial no permite editar ni eliminar movimientos desde la aplicación.
 
@@ -31,12 +38,20 @@ Aplicación interna de inventario construida con Next.js App Router, TypeScript 
 
 1. Crea un proyecto en [Supabase](https://supabase.com/).
 2. Abre **SQL Editor** dentro del proyecto.
-3. Copia y ejecuta el contenido completo de `supabase/setup.sql`.
+3. Copia y ejecuta el contenido completo de `supabase/migrations/0001_setup.sql`.
 4. Ve a **Project Settings → API** (o el diálogo **Connect**) y copia la Project URL y la Publishable key.
 5. En Supabase Auth, desactiva el registro público de usuarios. El equipo no se registra por su cuenta: administración crea las cuentas desde el panel `/usuarios`.
 6. El trigger SQL crea automáticamente un perfil `worker` para cada usuario nuevo.
-7. Si el proyecto ya tenía WebAuthn instalado, ejecuta también `supabase/webauthn-single-device-migration.sql` en SQL Editor. Esta migración conserva el teléfono más recientemente utilizado por cuenta, elimina registros biométricos adicionales, aplica una restricción única y crea el registro de auditoría de revocaciones. Ejecuta esta migración después de la configuración WebAuthn existente.
-8. Para habilitar el flujo rápido y las devoluciones, ejecuta también `supabase/quick-withdrawals-returns-migration.sql` en SQL Editor, después de las migraciones anteriores. Esta migración agrega el tipo de movimiento `devolucion`, vincula cada devolución con su retiro original y crea el RPC seguro `register_stock_return_biometric`, disponible solo para `service_role`.
+7. Ejecuta las migraciones restantes **en orden numérico**, una sola vez cada una:
+
+   | Archivo | Qué hace |
+   |---|---|
+   | `supabase/migrations/0002_webauthn.sql` | Credenciales y challenges WebAuthn. |
+   | `supabase/migrations/0003_webauthn_single_device.sql` | Un solo teléfono por cuenta y auditoría de revocaciones. |
+   | `supabase/migrations/0004_retiros_devoluciones.sql` | Tipo de movimiento `devolucion` y RPC `register_stock_return_biometric`. |
+   | `supabase/migrations/0005_gestion_inventario.sql` | Lote y vencimiento, código de barras, proveedor, ubicación y costo; movimiento `ajuste`; retiro de varios insumos con una sola biometría; cálculo de pendientes y del resumen en la base de datos. |
+
+   Las migraciones son idempotentes: volver a ejecutarlas no borra datos ni rompe nada.
 
 ### Designar el primer administrador
 
@@ -250,23 +265,31 @@ La opción `dev:lan` y mkcert están destinadas a pruebas internas. Para uso per
 
 En el panel principal, el módulo **Movimiento rápido** tiene dos opciones:
 
-- **Retirar:** busca un insumo por nombre, código o categoría; toca el resultado, ajusta la cantidad con los controles `−` y `+` y confirma con la biometría del teléfono. La aplicación muestra el stock disponible y no permite superar el saldo.
+- **Retirar:** busca un insumo por nombre, código o categoría —o escanea su código de barras y presiona Enter— y tócalo para sumarlo al retiro. Puedes agregar hasta 40 insumos distintos, ajustar la cantidad de cada uno con los controles `−` y `+`, y confirmar **todo el retiro con una sola huella**. La aplicación muestra el stock disponible y no permite superar el saldo.
 - **Devolver:** muestra los retiros propios que todavía tienen unidades pendientes de devolución. Al seleccionar uno, propone devolver todo el saldo restante; el trabajador puede reducir la cantidad para registrar una devolución parcial. También se confirma con biometría.
 
 Cada devolución crea un movimiento nuevo asociado al retiro original. El sistema suma la cantidad devuelta al stock, conserva el retiro original en el historial y bloquea desde PostgreSQL cualquier devolución acumulada que exceda lo que se retiró. La devolución está limitada al trabajador que registró el retiro original.
 
-Para activar esta función en una base existente, ejecuta una sola vez `supabase/quick-withdrawals-returns-migration.sql` en Supabase SQL Editor **antes de desplegar esta versión**.
+### Corregir el inventario
+
+Cuando el conteo físico no cuadra con el sistema, administración usa **Ajustar inventario** desde el listado de insumos: se escribe el stock realmente contado y un motivo obligatorio. El sistema calcula la diferencia, deja el stock en el valor contado y registra un movimiento de tipo `ajuste` en el historial, con el stock anterior, el posterior y el motivo. El historial sigue siendo inalterable: un error se corrige con un ajuste nuevo, nunca editando el pasado.
+
+Para activar estas funciones en una base existente, ejecuta las migraciones pendientes de `supabase/migrations/` en orden **antes de desplegar esta versión**.
 
 ## 5. Modelo de datos
 
 - `profiles`: nombre y rol de cada usuario asociado a `auth.users`.
-- `products`: catálogo, categoría, unidad, stock actual y stock mínimo.
-- `stock_movements`: libro de ingresos, retiros y devoluciones con usuario, cantidad, stock anterior/posterior, observación, fecha y `related_movement_id` para identificar el retiro que se está devolviendo.
+- `products`: catálogo, categoría, unidad, stock actual, stock mínimo, código de barras, proveedor, ubicación, costo unitario, y lote y vencimiento del lote en uso.
+- `product_categories`: catálogo de categorías, para que el mismo nombre no se escriba de dos formas distintas.
+- `stock_movements`: libro de ingresos, retiros, devoluciones y ajustes con usuario, cantidad, stock anterior/posterior, observación, fecha, lote y vencimiento declarados en el ingreso, y `related_movement_id` para identificar el retiro que se está devolviendo.
 
 Los movimientos se insertan mediante funciones SQL transaccionales:
 
 - `register_withdrawal_biometric`: solo puede ejecutarla `service_role` desde la ruta del servidor después de verificar la firma WebAuthn, el challenge, el origen, el RP ID y `userVerification`.
-- `register_stock_entry`: permite ingresar stock únicamente a administradores autenticados.
+- `register_withdrawal_batch_biometric`: registra en una sola transacción el retiro de varios insumos. Bloquea los productos en orden estable por id para evitar bloqueos cruzados entre retiros simultáneos, y rechaza listas con insumos repetidos. Solo `service_role`.
+- `register_stock_entry`: permite ingresar stock únicamente a administradores autenticados, con lote y vencimiento opcionales.
+- `register_stock_adjustment`: ajusta el stock al conteo físico. Solo administración, y exige un motivo.
+- `get_returnable_withdrawals` y `get_inventory_summary`: calculan en la base de datos los pendientes por devolver y las cifras del panel.
 - `register_stock_return_biometric`: registra devoluciones parciales/totales después de la verificación WebAuthn y verifica que el usuario sea dueño del retiro original y que exista saldo pendiente.
 - `register_withdrawal`: función heredada del MVP inicial; la migración WebAuthn revoca su ejecución para que no se pueda saltar la autenticación biométrica.
 
@@ -278,7 +301,11 @@ La actualización de stock y la creación del movimiento ocurren dentro de la mi
 |---|---:|---:|
 | Ver productos activos | Sí | Sí |
 | Crear productos | Sí | No |
+| Editar productos | Sí | No |
+| Desactivar/reactivar productos | Sí | No |
 | Ingresar stock | Sí | No |
+| Ajustar inventario | Sí | No |
+| Exportar inventario a CSV | Sí | Sí |
 | Registrar retiros | Sí | Sí |
 | Ver todos los movimientos | Sí | No, solo los propios |
 | Editar/eliminar movimientos | No desde la app | No |
@@ -287,9 +314,10 @@ Los permisos están implementados en PostgreSQL mediante RLS y funciones RPC; no
 
 ## 7. Consideraciones del MVP
 
-- Las alertas de stock bajo se muestran dentro del panel. Aún no se envían por correo ni WhatsApp.
-- La vista de historial carga hasta los 500 movimientos más recientes.
-- No se incluye todavía control de lotes, fechas de vencimiento, proveedores, órdenes de compra ni exportación Excel.
+- Las alertas de stock bajo y de vencimiento se muestran dentro del panel. Aún no se envían por correo ni WhatsApp.
+- El historial filtra por rango de fechas en la base de datos (por defecto, los últimos 30 días) y carga hasta 1.000 movimientos por consulta. Para períodos más largos, acota el rango.
+- El control de lotes es de un lote en uso por insumo: el ingreso declara lote y vencimiento, y esos datos quedan en el movimiento. No se lleva todavía un stock separado por lote (FEFO), ni órdenes de compra.
+- La exportación es a CSV con separador `;` y BOM, que Excel en español abre directamente. No se genera `.xlsx` nativo.
 - Los cambios de stock deben hacerse mediante las funciones RPC para que queden auditados.
 - En producción, configura las URLs de redirección y las políticas de correo de Supabase Auth para tu dominio.
 

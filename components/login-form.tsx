@@ -1,10 +1,21 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Activity, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/errors";
+
+/** Solo se acepta una ruta interna, para que `?next=` no sirva de redirección abierta. */
+function safeNextPath() {
+  if (typeof window === "undefined") return "/";
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
+  return next;
+}
 
 export function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,12 +35,13 @@ export function LoginForm() {
       });
 
       if (signInError) throw signInError;
-      // Fuerza una petición HTTP nueva para que proxy.ts y los Server Components
-      // lean la cookie de Supabase en el mismo host (localhost o IP de la LAN).
-      window.location.assign("/");
+      // `refresh()` vuelve a renderizar los Server Components ya con la cookie
+      // de Supabase, y devuelve a la página que la persona intentaba abrir.
+      router.replace(safeNextPath());
+      router.refresh();
       return;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No fue posible iniciar sesión.");
+      setError(friendlyError(err, "No fue posible iniciar sesión. Revisa tu correo y contraseña."));
     } finally {
       setLoading(false);
     }
