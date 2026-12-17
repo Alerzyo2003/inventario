@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronRight } from "lucide-react";
+import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronRight, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { expiryLabel, expiryState, formatNumber } from "@/lib/format";
 import { PRODUCT_COLUMNS, type Product } from "@/lib/types";
@@ -60,9 +60,17 @@ export default async function AlertsPage() {
                     <strong>{product.name}</strong>
                     <small>
                       {product.category}
-                      {product.supplier ? ` · ${product.supplier}` : ""}
                       {product.location ? ` · ${product.location}` : ""}
                     </small>
+                    {(product.supplier || product.supplier_contact) && (
+                      <p className="alert-supplier">
+                        <Store size={13} />
+                        <span>
+                          {product.supplier ?? "Sin proveedor registrado"}
+                          {product.supplier_contact && <small>{product.supplier_contact}</small>}
+                        </span>
+                      </p>
+                    )}
                     <div className="alert-card-foot">
                       <span className="alert-now">
                         {formatNumber(product.stock)} <small>{product.unit}</small>

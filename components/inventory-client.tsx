@@ -27,7 +27,7 @@ const FILTER_LABELS: Record<Filter, string> = {
 
 const emptyProductForm = {
   name: "", sku: "", barcode: "", category: "Odontología", unit: "unidad",
-  minimum_stock: "0", supplier: "", location: "", unit_cost: "",
+  minimum_stock: "0", supplier: "", supplier_contact: "", location: "", unit_cost: "",
 };
 
 export function InventoryClient({
@@ -55,6 +55,12 @@ export function InventoryClient({
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [entryForm, setEntryForm] = useState({ quantity: "1", notes: "", batch_code: "", expiry_date: "" });
   const [adjustForm, setAdjustForm] = useState({ counted: "0", notes: "" });
+
+  const availableSuppliers = useMemo(() => (
+    Array.from(new Set(
+      products.map((product) => product.supplier).filter((value): value is string => Boolean(value)),
+    )).sort((a, b) => a.localeCompare(b, "es"))
+  ), [products]);
 
   const availableCategories = useMemo(() => {
     const fromProducts = products.map((product) => product.category).filter(Boolean);
@@ -124,6 +130,7 @@ export function InventoryClient({
         unit: next.product.unit,
         minimum_stock: String(next.product.minimum_stock),
         supplier: next.product.supplier ?? "",
+        supplier_contact: next.product.supplier_contact ?? "",
         location: next.product.location ?? "",
         unit_cost: next.product.unit_cost === null ? "" : String(next.product.unit_cost),
       });
@@ -165,6 +172,7 @@ export function InventoryClient({
       unit: productForm.unit,
       minimum_stock: Number(productForm.minimum_stock) || 0,
       supplier: productForm.supplier.trim() || null,
+      supplier_contact: productForm.supplier_contact.trim() || null,
       location: productForm.location.trim() || null,
       unit_cost: productForm.unit_cost.trim() === "" ? null : Number(productForm.unit_cost),
     };
@@ -242,7 +250,7 @@ export function InventoryClient({
     downloadCsv(
       "inventario-dignidad",
       ["Insumo", "Código", "Código de barras", "Categoría", "Unidad", "Stock", "Stock mínimo",
-        "Estado", "Proveedor", "Ubicación", "Costo unitario", "Lote", "Vencimiento"],
+        "Estado", "Proveedor", "Contacto proveedor", "Ubicación", "Costo unitario", "Lote", "Vencimiento"],
       visibleProducts.map((product) => [
         product.name,
         product.sku ?? "",
@@ -253,6 +261,7 @@ export function InventoryClient({
         product.minimum_stock,
         !product.is_active ? "Inactivo" : Number(product.stock) <= Number(product.minimum_stock) ? "Stock bajo" : "Normal",
         product.supplier ?? "",
+        product.supplier_contact ?? "",
         product.location ?? "",
         product.unit_cost ?? "",
         product.batch_code ?? "",
@@ -272,6 +281,7 @@ export function InventoryClient({
           product.name,
           product.category,
           product.supplier ?? "",
+          product.supplier_contact ?? "",
           product.stock,
           product.minimum_stock,
           Math.round(suggested * 100) / 100,
@@ -286,7 +296,7 @@ export function InventoryClient({
 
     downloadCsv(
       "lista-de-compra",
-      ["Insumo", "Categoría", "Proveedor", "Stock actual", "Stock mínimo", "Sugerido a comprar", "Unidad"],
+      ["Insumo", "Categoría", "Proveedor", "Contacto proveedor", "Stock actual", "Stock mínimo", "Sugerido a comprar", "Unidad"],
       rows,
     );
   }
@@ -332,6 +342,7 @@ export function InventoryClient({
           form={productForm}
           setForm={setProductForm}
           categories={availableCategories}
+          suppliers={availableSuppliers}
           busy={busy}
           onSubmit={submitNewProduct}
           onClose={() => setPanel(null)}
@@ -347,6 +358,7 @@ export function InventoryClient({
           form={productForm}
           setForm={setProductForm}
           categories={availableCategories}
+          suppliers={availableSuppliers}
           busy={busy}
           onSubmit={submitEditProduct}
           onClose={() => setPanel(null)}
@@ -530,6 +542,13 @@ export function InventoryClient({
                               {product.location ? ` · ${product.location}` : ""}
                               {product.unit_cost !== null ? ` · ${formatCurrency(product.unit_cost)}` : ""}
                             </span>
+                            {(product.supplier || product.supplier_contact) && (
+                              <span className="supplier-line">
+                                {product.supplier}
+                                {product.supplier && product.supplier_contact ? " · " : ""}
+                                {product.supplier_contact}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -653,7 +672,7 @@ function PanelHeading({
 type ProductForm = typeof emptyProductForm;
 
 function ProductFormPanel({
-  title, subtitle, icon, form, setForm, categories, busy, onSubmit, onClose, submitLabel,
+  title, subtitle, icon, form, setForm, categories, suppliers, busy, onSubmit, onClose, submitLabel,
 }: {
   title: string;
   subtitle: string;
@@ -661,6 +680,7 @@ function ProductFormPanel({
   form: ProductForm;
   setForm: (form: ProductForm) => void;
   categories: string[];
+  suppliers: string[];
   busy: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
@@ -722,9 +742,20 @@ function ProductFormPanel({
         <div className="form-field">
           <label htmlFor="p-supplier">Proveedor <span className="optional-label">(opcional)</span></label>
           <input
-            id="p-supplier" maxLength={120} placeholder="Ej. Dental Chile"
+            id="p-supplier" list="proveedores" maxLength={120} placeholder="Ej. Dental Chile"
             value={form.supplier}
             onChange={(event) => setForm({ ...form, supplier: event.target.value })}
+          />
+          <datalist id="proveedores">
+            {suppliers.map((item) => <option key={item} value={item} />)}
+          </datalist>
+        </div>
+        <div className="form-field">
+          <label htmlFor="p-contact">Contacto del proveedor <span className="optional-label">(opcional)</span></label>
+          <input
+            id="p-contact" maxLength={300} placeholder="Ej. Vendedor Pedro +56 9 1234 5678"
+            value={form.supplier_contact}
+            onChange={(event) => setForm({ ...form, supplier_contact: event.target.value })}
           />
         </div>
         <div className="form-field">
