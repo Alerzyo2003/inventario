@@ -18,6 +18,7 @@ export type Product = {
   stock: number;
   minimum_stock: number;
   supplier: string | null;
+  supplier_contact: string | null;
   location: string | null;
   unit_cost: number | null;
   batch_code: string | null;
@@ -28,7 +29,7 @@ export type Product = {
 
 /** Columnas que la app pide a `products`. Centralizado para que las páginas no se desincronicen. */
 export const PRODUCT_COLUMNS =
-  "id, name, sku, barcode, category, unit, stock, minimum_stock, supplier, location, unit_cost, batch_code, expiry_date, is_active, created_at";
+  "id, name, sku, barcode, category, unit, stock, minimum_stock, supplier, supplier_contact, location, unit_cost, batch_code, expiry_date, is_active, created_at";
 
 export type OperatorOption = {
   id: string;
