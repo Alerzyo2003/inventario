@@ -29,7 +29,10 @@ using (
   or (
     is_active = true
     and inventory_type = any(
-      (select allowed_inventory_types from public.profiles where id = (select auth.uid()))
+      coalesce(
+        (select p.allowed_inventory_types from public.profiles p where p.id = auth.uid()),
+        '{clinico}'::text[]
+      )
     )
   )
 );
