@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useCallback, useState } from "react";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle, Mail, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Activity, AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle, Mail, Plus, ShieldCheck, Sparkles, UserPlus, Users } from "lucide-react";
 import type { ManagedUser } from "@/lib/admin/users";
+import type { InventoryType } from "@/lib/types";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-CL", { dateStyle: "medium" }).format(new Date(value));
@@ -67,6 +68,36 @@ export function UsersClient({ initialUsers }: { initialUsers: ManagedUser[] }) {
   const admins = users.filter((user) => user.role === "admin").length;
   const workers = users.filter((user) => user.role === "worker").length;
 
+  async function toggleInventoryAccess(user: ManagedUser, type: InventoryType) {
+    const current = user.allowed_inventory_types;
+    const has = current.includes(type);
+    const next = has ? current.filter((t) => t !== type) : [...current, type];
+    if (next.length === 0) return; // must keep at least one
+
+    // Optimistic update
+    setUsers((prev) =>
+      prev.map((u) => (u.id === user.id ? { ...u, allowed_inventory_types: next } : u)),
+    );
+
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: user.id, allowed_inventory_types: next }),
+      });
+      if (!response.ok) {
+        const result = await response.json() as { error?: string };
+        throw new Error(result.error ?? "Error al actualizar acceso.");
+      }
+    } catch (err) {
+      // Revert on failure
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, allowed_inventory_types: current } : u)),
+      );
+      setError(err instanceof Error ? err.message : "Error al actualizar acceso.");
+    }
+  }
+
   return (
     <div className="page-stack">
       <section className="page-heading">
@@ -117,6 +148,26 @@ export function UsersClient({ initialUsers }: { initialUsers: ManagedUser[] }) {
                 <div className="user-row-avatar">{user.full_name.slice(0, 1).toUpperCase()}</div>
                 <div className="user-row-main"><strong>{user.full_name}</strong><span>{user.email}</span></div>
                 <span className={`user-role-pill ${user.role}`}>{user.role === "admin" ? "Administrador" : "Trabajador"}</span>
+                {user.role === "worker" && (
+                  <div className="user-access-toggles">
+                    <button
+                      type="button"
+                      className={`access-toggle-btn ${user.allowed_inventory_types.includes("clinico") ? "active" : ""}`}
+                      onClick={() => void toggleInventoryAccess(user, "clinico")}
+                      title="Acceso a inventario clínico"
+                    >
+                      <Activity size={13} /> Clínico
+                    </button>
+                    <button
+                      type="button"
+                      className={`access-toggle-btn ${user.allowed_inventory_types.includes("aseo") ? "active" : ""}`}
+                      onClick={() => void toggleInventoryAccess(user, "aseo")}
+                      title="Acceso a inventario de aseo"
+                    >
+                      <Sparkles size={13} /> Aseo
+                    </button>
+                  </div>
+                )}
                 <span className="user-created-date">Desde {formatDate(user.created_at)}</span>
               </article>
             ))}

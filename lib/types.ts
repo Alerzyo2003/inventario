@@ -1,11 +1,19 @@
 export type UserRole = "admin" | "worker";
 
+export type InventoryType = "clinico" | "aseo";
+
+export const INVENTORY_TYPES: { value: InventoryType; label: string }[] = [
+  { value: "clinico", label: "Clínico" },
+  { value: "aseo", label: "Aseo" },
+];
+
 export type MovementType = "ingreso" | "retiro" | "devolucion" | "ajuste";
 
 export type Profile = {
   id: string;
   full_name: string;
   role: UserRole;
+  allowed_inventory_types: InventoryType[];
 };
 
 export type Product = {
@@ -25,11 +33,12 @@ export type Product = {
   expiry_date: string | null;
   is_active: boolean;
   created_at: string;
+  inventory_type: InventoryType;
 };
 
 /** Columnas que la app pide a `products`. Centralizado para que las páginas no se desincronicen. */
 export const PRODUCT_COLUMNS =
-  "id, name, sku, barcode, category, unit, stock, minimum_stock, supplier, supplier_contact, location, unit_cost, batch_code, expiry_date, is_active, created_at";
+  "id, name, sku, barcode, category, unit, stock, minimum_stock, supplier, supplier_contact, location, unit_cost, batch_code, expiry_date, is_active, created_at, inventory_type";
 
 export type OperatorOption = {
   id: string;
@@ -48,6 +57,7 @@ export type OperatorAdmin = OperatorOption & {
 
 export type Movement = {
   id: string;
+  product_id: string;
   movement_type: MovementType;
   related_movement_id?: string | null;
   quantity: number;
@@ -63,7 +73,7 @@ export type Movement = {
 };
 
 export const MOVEMENT_COLUMNS =
-  "id, movement_type, related_movement_id, quantity, stock_before, stock_after, notes, batch_code, expiry_date, created_at, products(name, unit, category), profiles(full_name), operators(full_name)";
+  "id, product_id, movement_type, related_movement_id, quantity, stock_before, stock_after, notes, batch_code, expiry_date, created_at, products(name, unit, category), profiles(full_name), operators(full_name)";
 
 /** Quién hizo el movimiento: el operador identificado con PIN, o la cuenta que lo registró. */
 export function movementAuthor(movement: Pick<Movement, "operators" | "profiles">) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listManagedUsers } from "@/lib/admin/users";
+import type { InventoryType } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,11 @@ type UserPayload = {
   full_name?: unknown;
   email?: unknown;
   password?: unknown;
+};
+
+type PatchPayload = {
+  user_id?: unknown;
+  allowed_inventory_types?: unknown;
 };
 
 async function verifyAdmin() {
@@ -102,5 +108,51 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "No se pudo crear la cuenta.";
     const status = /already|registered|exists|already been registered/i.test(message) ? 409 : 500;
     return NextResponse.json({ error: status === 409 ? "Ese correo ya tiene una cuenta." : message }, { status });
+  }
+}
+
+const VALID_TYPES: InventoryType[] = ["clinico", "aseo"];
+
+export async function PATCH(request: Request) {
+  const authorization = await verifyAdmin();
+  if ("response" in authorization) return authorization.response;
+
+  let payload: PatchPayload;
+  try {
+    payload = await request.json() as PatchPayload;
+  } catch {
+    return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
+  }
+
+  const userId = typeof payload.user_id === "string" ? payload.user_id.trim() : "";
+  if (!userId) {
+    return NextResponse.json({ error: "Falta el ID del usuario." }, { status: 400 });
+  }
+
+  if (!Array.isArray(payload.allowed_inventory_types) || payload.allowed_inventory_types.length === 0) {
+    return NextResponse.json({ error: "Debe tener al menos un tipo de inventario." }, { status: 400 });
+  }
+
+  const types = payload.allowed_inventory_types.filter(
+    (t): t is InventoryType => typeof t === "string" && VALID_TYPES.includes(t as InventoryType),
+  );
+
+  if (types.length === 0) {
+    return NextResponse.json({ error: "Tipos de inventario no válidos." }, { status: 400 });
+  }
+
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("profiles")
+      .update({ allowed_inventory_types: types })
+      .eq("id", userId);
+
+    if (error) throw error;
+
+    return NextResponse.json({ message: "Acceso actualizado." });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "No se pudo actualizar el acceso.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
