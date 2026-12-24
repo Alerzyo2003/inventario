@@ -3,7 +3,7 @@ import { ArrowUpRight, Boxes, CalendarClock, ChevronRight, Clock3, RefreshCw } f
 import { createClient } from "@/lib/supabase/server";
 import { MovementBadge } from "@/components/shared/movement-badge";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { MOVEMENT_COLUMNS, movementAuthor, type InventorySummary, type Movement } from "@/lib/types";
+import { MOVEMENT_COLUMNS, movementAuthor, type InventoryType, type InventorySummary, type Movement } from "@/lib/types";
 
 const EMPTY_SUMMARY: InventorySummary = {
   total_products: 0,
@@ -14,16 +14,44 @@ const EMPTY_SUMMARY: InventorySummary = {
   withdrawals_last_30_days: 0,
 };
 
-export default async function SummaryPage() {
+export default async function SummaryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tipo?: string }>;
+}) {
   const supabase = await createClient();
+  const params = await searchParams;
+  const inventoryType: InventoryType = params.tipo === "aseo" ? "aseo" : "clinico";
+  const tipoParam = `?tipo=${inventoryType}`;
 
-  const [{ data: summaryData }, { data: movementsData }] = await Promise.all([
-    supabase.rpc("get_inventory_summary"),
-    supabase.from("stock_movements").select(MOVEMENT_COLUMNS).order("created_at", { ascending: false }).limit(12),
+  // The RPC doesn't filter by inventory_type, so we compute summary from products directly
+  const [{ data: productsData }, { data: movementsData }] = await Promise.all([
+    supabase.from("products").select("id, current_stock, min_stock, is_active, expiration_date").eq("inventory_type", inventoryType),
+    supabase.from("stock_movements").select(MOVEMENT_COLUMNS).order("created_at", { ascending: false }).limit(50),
   ]);
 
-  const summary = (Array.isArray(summaryData) ? summaryData[0] : summaryData) ?? EMPTY_SUMMARY;
-  const movements = (movementsData ?? []) as unknown as Movement[];
+  const products = productsData ?? [];
+  const activeProducts = products.filter((p) => p.is_active);
+  const now = new Date();
+  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const summary: InventorySummary = {
+    total_products: activeProducts.length,
+    with_stock: activeProducts.filter((p) => p.current_stock > 0).length,
+    low_stock: activeProducts.filter((p) => p.current_stock > 0 && p.current_stock <= p.min_stock).length,
+    out_of_stock: activeProducts.filter((p) => p.current_stock === 0).length,
+    expiring_soon: activeProducts.filter((p) => p.expiration_date && new Date(p.expiration_date) <= thirtyDaysFromNow && new Date(p.expiration_date) >= now).length,
+    withdrawals_last_30_days: 0,
+  };
+
+  // Filter movements: only those whose product belongs to this inventory type
+  const productIds = new Set(products.map((p) => p.id));
+  const allMovements = (movementsData ?? []) as unknown as Movement[];
+  const movements = allMovements.filter((m) => m.product_id && productIds.has(m.product_id)).slice(0, 12);
+  summary.withdrawals_last_30_days = allMovements.filter(
+    (m) => m.product_id && productIds.has(m.product_id) && m.movement_type === "retiro" && new Date(m.created_at) >= thirtyDaysAgo,
+  ).length;
 
   return (
     <div className="page-stack">
@@ -41,7 +69,7 @@ export default async function SummaryPage() {
           <span className="stat-foot">{formatNumber(summary.with_stock)} con existencias</span>
         </article>
 
-        <Link href="/alertas" className="stat-card stat-card-link">
+        <Link href={`/alertas${tipoParam}`} className="stat-card stat-card-link">
           <div className="stat-icon stat-icon-amber"><CalendarClock size={22} /></div>
           <span className="stat-label">Necesitan atención</span>
           <strong className="stat-value">{formatNumber(summary.low_stock + summary.expiring_soon)}</strong>
@@ -65,7 +93,7 @@ export default async function SummaryPage() {
             <h2>Últimos movimientos</h2>
             <p>Actividad reciente del inventario.</p>
           </div>
-          <Link href="/historial" className="text-link">
+          <Link href={`/historial${tipoParam}`} className="text-link">
             Ver historial completo <ChevronRight size={16} />
           </Link>
         </div>

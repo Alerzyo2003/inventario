@@ -33,6 +33,20 @@ a { color: inherit; text-decoration: none; }
 .sidebar-brand strong { display: block; font-family: Manrope, sans-serif; font-size: 13px; letter-spacing: -.2px; }
 .sidebar-brand span { display: block; margin-top: 3px; color: #a7a9c0; font-size: 11px; }
 .sidebar-section-label { color: #8588a5; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; padding: 0 12px 11px; }
+
+/* Selector de tipo de inventario (clínico / aseo) */
+.inventory-type-switcher { display: flex; gap: 4px; padding: 0 4px 18px; background: rgba(255,255,255,.04); border-radius: 10px; margin: -10px 2px 16px; padding: 5px; }
+.type-switch-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 8px; border: 0; background: transparent; color: #8588a5; font-size: 12px; font-weight: 600; cursor: pointer; transition: .18s ease; }
+.type-switch-btn:hover { color: #d5d6e3; background: rgba(255,255,255,.06); }
+.type-switch-active { background: #5147a0; color: #fff; box-shadow: 0 4px 12px rgba(12, 12, 28, .15); }
+.type-switch-active:hover { background: #5a4eae; }
+.crumb-type { color: #806ee8; font-weight: 600; font-size: 13px; }
+
+.user-access-toggles { display: flex; gap: 4px; }
+.access-toggle-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; transition: all .15s ease; }
+.access-toggle-btn:hover { border-color: #806ee8; color: #806ee8; }
+.access-toggle-btn.active { background: #5147a0; color: #fff; border-color: #5147a0; }
+
 .side-nav { display: flex; flex-direction: column; gap: 5px; }
 .nav-link { min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 13px; color: #b7bad0; border-radius: 9px; border: 0; background: transparent; text-align: left; font-weight: 500; transition: .18s ease; width: 100%; }
 .nav-link:hover { color: #fff; background: rgba(255,255,255,.065); }

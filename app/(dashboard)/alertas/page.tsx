@@ -2,14 +2,23 @@ import Link from "next/link";
 import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronRight, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { expiryLabel, expiryState, formatNumber } from "@/lib/format";
-import { PRODUCT_COLUMNS, type Product } from "@/lib/types";
+import { PRODUCT_COLUMNS, type InventoryType, type Product } from "@/lib/types";
 
-export default async function AlertsPage() {
+export default async function AlertsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tipo?: string }>;
+}) {
   const supabase = await createClient();
+  const { tipo } = await searchParams;
+
+  const inventoryType: InventoryType = tipo === "aseo" ? "aseo" : "clinico";
+
   const { data } = await supabase
     .from("products")
     .select(PRODUCT_COLUMNS)
     .eq("is_active", true)
+    .eq("inventory_type", inventoryType)
     .order("name");
 
   const products = (data ?? []) as Product[];
@@ -22,6 +31,8 @@ export default async function AlertsPage() {
     .filter((product) => ["soon", "expired"].includes(expiryState(product.expiry_date)))
     .sort((a, b) => (a.expiry_date ?? "").localeCompare(b.expiry_date ?? ""));
 
+  const tipoParam = tipo ? `&tipo=${tipo}` : "";
+
   return (
     <div className="page-stack">
       <section className="page-heading heading-with-action">
@@ -30,7 +41,7 @@ export default async function AlertsPage() {
           <h1>Alertas</h1>
           <p>Lo que hay que reponer y lo que conviene usar pronto.</p>
         </div>
-        <Link href="/inventario?filtro=bajo" className="button button-secondary">
+        <Link href={`/inventario?filtro=bajo${tipoParam}`} className="button button-secondary">
           <Boxes size={18} /> Ir al inventario
         </Link>
       </section>
@@ -114,7 +125,7 @@ export default async function AlertsPage() {
           <p className="permission-note">
             Para descargar la lista de lo que falta comprar, usa <strong>Lista de compra</strong> en Inventario.
             {" "}
-            <Link className="text-link" href="/inventario?filtro=bajo">
+            <Link className="text-link" href={`/inventario?filtro=bajo${tipoParam}`}>
               Ir ahora <ChevronRight size={14} />
             </Link>
           </p>

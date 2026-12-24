@@ -11,6 +11,7 @@ import { friendlyError } from "@/lib/errors";
 import {
   downloadCsv, expiryLabel, expiryState, formatCurrency, formatDate, formatNumber, todayISO,
 } from "@/lib/format";
+import { useInventoryType } from "@/lib/inventory-context";
 import { UNITS, type Product, type UserRole } from "@/lib/types";
 
 type Filter = "todos" | "bajo" | "sin-stock" | "vencimiento" | "inactivos";
@@ -30,6 +31,13 @@ const emptyProductForm = {
   minimum_stock: "0", supplier: "", supplier_contact: "", location: "", unit_cost: "",
 };
 
+function defaultProductForm(inventoryType: string) {
+  return {
+    ...emptyProductForm,
+    category: inventoryType === "aseo" ? "Aseo" : "Odontología",
+  };
+}
+
 export function InventoryClient({
   products,
   categories,
@@ -42,6 +50,7 @@ export function InventoryClient({
   initialFilter: Filter;
 }) {
   const router = useRouter();
+  const { currentType } = useInventoryType();
   const isAdmin = role === "admin";
 
   const [search, setSearch] = useState("");
@@ -119,7 +128,7 @@ export function InventoryClient({
     if (!next) return;
 
     if (next.kind === "nuevo") {
-      setProductForm(emptyProductForm);
+      setProductForm(defaultProductForm(currentType));
     }
     if (next.kind === "editar") {
       setProductForm({
@@ -183,7 +192,7 @@ export function InventoryClient({
     await run(async () => {
       const supabase = createClient();
       const payload = productPayload();
-      const { error } = await supabase.from("products").insert({ ...payload, stock: 0 });
+      const { error } = await supabase.from("products").insert({ ...payload, stock: 0, inventory_type: currentType });
       if (error) throw error;
       // Mantiene el catálogo de categorías al día para los próximos insumos.
       await supabase.from("product_categories").insert({ name: payload.category });

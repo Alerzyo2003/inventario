@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { HistoryClient } from "@/components/history-client";
-import { MOVEMENT_COLUMNS, type Movement, type MovementType } from "@/lib/types";
+import { MOVEMENT_COLUMNS, type InventoryType, type Movement, type MovementType } from "@/lib/types";
 
 const MOVEMENT_TYPES: MovementType[] = ["ingreso", "retiro", "devolucion", "ajuste"];
 const MAX_ROWS = 1000;
@@ -14,20 +14,29 @@ function defaultFrom() {
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ desde?: string; hasta?: string; tipo?: string }>;
+  searchParams: Promise<{ desde?: string; hasta?: string; tipo?: string; movimiento?: string }>;
 }) {
   const supabase = await createClient();
   const params = await searchParams;
 
-  // El rango se filtra en la base de datos: antes se traían siempre los
-  // últimos 500 movimientos y se filtraban en el navegador.
+  const inventoryType: InventoryType = params.tipo === "aseo" ? "aseo" : "clinico";
+
   const from = /^\d{4}-\d{2}-\d{2}$/.test(params.desde ?? "") ? params.desde! : defaultFrom();
   const to = /^\d{4}-\d{2}-\d{2}$/.test(params.hasta ?? "") ? params.hasta! : new Date().toISOString().slice(0, 10);
-  const type = MOVEMENT_TYPES.includes(params.tipo as MovementType) ? (params.tipo as MovementType) : null;
+  const type = MOVEMENT_TYPES.includes(params.movimiento as MovementType) ? (params.movimiento as MovementType) : null;
+
+  // Get product IDs for this inventory type to filter movements
+  const { data: productsData } = await supabase
+    .from("products")
+    .select("id")
+    .eq("inventory_type", inventoryType);
+
+  const productIds = (productsData ?? []).map((p) => p.id);
 
   let query = supabase
     .from("stock_movements")
     .select(MOVEMENT_COLUMNS)
+    .in("product_id", productIds.length > 0 ? productIds : ["00000000-0000-0000-0000-000000000000"])
     .gte("created_at", `${from}T00:00:00`)
     .lte("created_at", `${to}T23:59:59`)
     .order("created_at", { ascending: false })
